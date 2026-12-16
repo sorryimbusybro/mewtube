@@ -1,0 +1,23 @@
+name: apply-piece2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and apply archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 3 --max-time 120 -o /tmp/files.tgz "https://author-watershed-glory-ban.trycloudflare.com/mewtube-a70dee01597460ef.tgz"
+          echo "aca46bf0082b9cdbf306cfa128325564b06eb237afa819687064e6e2f805b7dd  /tmp/files.tgz" | sha256sum -c -
+          tar -xzf /tmp/files.tgz -C .
+          git rm -q .github/workflows/apply-piece2.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add piece 2: channels, upload, library, playlists, notifications, Shorts and more"
+          git push
