@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: assemble-lockfile
+  cancel-in-progress: false
+
 jobs:
   assemble:
     runs-on: ubuntu-latest
@@ -17,6 +21,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -l .lockchunks
+          if [ ! -f .lockchunks/part-04 ]; then
+            echo "Not all chunks are present yet. Nothing to do."
+            exit 0
+          fi
           cat .lockchunks/part-* > package-lock.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
