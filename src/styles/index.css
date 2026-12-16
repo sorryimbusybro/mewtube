@@ -1,0 +1,269 @@
+@import 'tailwindcss';
+
+/* Theme is driven by a class on <html>: `.dark` (default) or `.light`. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* -----------------------------------------------------------------------------
+   Design tokens (see docs/DESIGN.md)
+   ----------------------------------------------------------------------------- */
+:root,
+.dark {
+  color-scheme: dark;
+
+  --bg: #0f0f0f;
+  --header-bg: rgba(15, 15, 15, 0.96);
+  --elevated: #212121;
+  --elevated-hover: #383838;
+  --menu-bg: #282828;
+  --menu-hover: rgba(255, 255, 255, 0.1);
+
+  --chip: #272727;
+  --chip-hover: #3f3f3f;
+  --chip-active-bg: #f1f1f1;
+  --chip-active-text: #0f0f0f;
+
+  --hover: rgba(255, 255, 255, 0.1);
+  --active: rgba(255, 255, 255, 0.2);
+
+  --text: #f1f1f1;
+  --text-secondary: #aaaaaa;
+
+  --border: #3f3f3f;
+  --divider: rgba(255, 255, 255, 0.15);
+
+  --accent: #ff0033;
+  --accent-hover: #d4002a;
+  --link: #3ea6ff;
+
+  --search-bg: #121212;
+  --skeleton: #272727;
+  --skeleton-shine: #3f3f3f;
+  --scrollbar: rgba(255, 255, 255, 0.3);
+  --scrollbar-hover: rgba(255, 255, 255, 0.5);
+  --menu-shadow: 0 4px 32px rgba(0, 0, 0, 0.55);
+
+  --app-font-sans: 'Roboto', 'Arial', 'Helvetica Neue', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+}
+
+.light {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --header-bg: rgba(255, 255, 255, 0.96);
+  --elevated: #ffffff;
+  --elevated-hover: #f2f2f2;
+  --menu-bg: #ffffff;
+  --menu-hover: rgba(0, 0, 0, 0.05);
+
+  --chip: #f2f2f2;
+  --chip-hover: #e5e5e5;
+  --chip-active-bg: #0f0f0f;
+  --chip-active-text: #ffffff;
+
+  --hover: rgba(0, 0, 0, 0.05);
+  --active: rgba(0, 0, 0, 0.1);
+
+  --text: #0f0f0f;
+  --text-secondary: #606060;
+
+  --border: #d9d9d9;
+  --divider: rgba(0, 0, 0, 0.12);
+
+  --accent: #ff0033;
+  --accent-hover: #d4002a;
+  --link: #065fd4;
+
+  --search-bg: #ffffff;
+  --skeleton: #e5e5e5;
+  --skeleton-shine: #f5f5f5;
+  --scrollbar: rgba(0, 0, 0, 0.25);
+  --scrollbar-hover: rgba(0, 0, 0, 0.45);
+  --menu-shadow: 0 4px 32px rgba(0, 0, 0, 0.18);
+}
+
+/* Map tokens to Tailwind utilities: bg-bg, text-text, text-text-secondary, border-border, ... */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-header: var(--header-bg);
+  --color-elevated: var(--elevated);
+  --color-elevated-hover: var(--elevated-hover);
+  --color-menu: var(--menu-bg);
+  --color-menu-hover: var(--menu-hover);
+  --color-chip: var(--chip);
+  --color-chip-hover: var(--chip-hover);
+  --color-chip-active: var(--chip-active-bg);
+  --color-chip-active-text: var(--chip-active-text);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-border: var(--border);
+  --color-divider: var(--divider);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-link: var(--link);
+  --color-search: var(--search-bg);
+
+  --font-sans: var(--app-font-sans);
+
+  --radius-thumb: 12px;
+
+  --shadow-menu: var(--menu-shadow);
+}
+
+/* -----------------------------------------------------------------------------
+   Base
+   ----------------------------------------------------------------------------- */
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--app-font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  img,
+  video {
+    -webkit-user-drag: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-hover);
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Utilities
+   ----------------------------------------------------------------------------- */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Volume and speed sliders use a light accent on the dark player. */
+input[type='range'].range-player {
+  accent-color: #ffffff;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawer-in 0.2s ease-out;
+}
+
+.animate-pop-in {
+  animation: pop-in 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

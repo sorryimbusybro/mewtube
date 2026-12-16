@@ -1,0 +1,62 @@
+# Mewtube roadmap
+
+Mewtube is built in four pieces. Each piece must leave the app working in demo mode and with Supabase, with `npm run build`, `npm run typecheck` and `npm run lint` passing.
+
+## Piece 1 — Foundation (done)
+
+- Project scaffold: React 19 + Vite + TypeScript + Tailwind CSS v4 + React Router + lucide-react + Supabase JS, with the folder structure described in `AGENTS.md`.
+- Design system: dark theme by default and a light theme, CSS variables and Tailwind tokens, Roboto-like font stack, custom Mewtube logo (cat-eared play badge + wordmark), favicon and PWA manifest.
+- App shell: sticky 56px header, 240px sidebar with a 72px icon rail, mobile bottom navigation, slide-over drawer, category chips, scrollbar, focus and hover states.
+- Home feed: 14 category chips, 1/2/3/4-column responsive video grid, skeletons, empty and error states, card hover quick actions.
+- Search: header search pill (clear button, search button, mic), `/results?search_query=...` results page with a mobile search bar, result count and empty state.
+- Watch page: `/watch?v=ID` with the custom HTML5 player (play/pause, progress with buffering and hover time, volume/mute, playback speed, captions placeholder, theater, fullscreen, keyboard shortcuts), title, like/dislike, share/save/download, channel row with subscribe, expandable description, comments (read + add), Up next with autoplay toggle.
+- Demo data: 29 videos across 14 categories, 10 channels, 16 comments, a demo user, working public sample MP4s, picsum thumbnails.
+- Data layer: `AppRepository` interface with `DemoRepository` (localStorage for user state) and `SupabaseRepository`; app config with automatic demo mode detection; auth context with demo and Supabase sessions.
+- Supabase SQL: `schema.sql` (10 tables, indexes, updated_at triggers, counter triggers, RLS policies, new-user profile trigger), `storage.sql` (3 buckets with policies), `seed.sql` (generated from demo data).
+- Docs: README, AGENTS, DESIGN, ARCHITECTURE, ROADMAP, SUPABASE.
+- Local git repository with an initial commit. No remote yet.
+
+Known limits in piece 1 (on purpose):
+
+- Channel pages, Shorts, Upload, History, Playlists, Subscriptions feed, You and Notifications are placeholder pages.
+- "Add to queue", card overflow menu, "Download", comment sort, comment likes and replies show a toast.
+- Captions are a placeholder message; quality is a fixed sample label.
+- No pagination or infinite scroll; lists are capped (48 in feeds, 12 recommendations).
+- No service worker; the manifest is basic.
+- Supabase search covers title and description only (demo mode also searches tags and channel names).
+
+## Piece 2 — Auth screens
+
+- `/signin` and `/signup` pages (email + password, display name on sign up), styled like the rest of the app.
+- Forgot password (reset email + `/reset-password` page using `detectSessionInUrl`).
+- Email confirmation screen and resend option for Supabase mode.
+- Demo mode: "Demo sign in" and email sign-in on the same pages; optional "reset demo data" action.
+- Signed-in account page or menu with profile edit (display name, handle, avatar upload to the `avatars` bucket, bio).
+- Header: point "Sign in" to `/signin` (or keep the popover and add "More options").
+- Tests/QA ids for all auth controls. Docs updated.
+
+## Piece 3 — Upload, comments, likes
+
+- `/upload` page: drag and drop or pick a video file, read duration locally, pick thumbnail (or capture a frame), title/description/tags/category, progress bar, publish.
+- Storage upload helpers for `videos/{userId}/...`, `thumbnails/{userId}/...`, then `repository.createVideo`.
+- Ensure a channel exists for the signed-in user (create on first upload with `owner_id = auth.user.id`) and add a repository method for it.
+- Comments polish: threaded replies (`parent_id`), edit/delete own comments, comment likes (new table + RLS + trigger), sort options, "edited" marker.
+- Like/dislike: finish optimistic counts, pressed states and error rollback on the watch page and cards.
+- Watch history: record real progress from the player and resume from `progress_seconds`.
+- Docs and seed updated.
+
+## Piece 4 — Channels, library, settings, PWA
+
+- Channel pages `/channel/:id`: banner, avatar, name, handle, subscriber count, Subscribe button, tabs (Home / Videos / About), video grid.
+- Subscriptions: `/feed/subscriptions` feed of subscribed channels, subscription management list, simple notifications page.
+- Library: `/feed/history` (grouped by day, remove item, clear all), `/feed/playlists` (user playlists, create/rename/delete), `/playlist?list=ID` with `WL` (Watch later) and `LL` (Liked videos), "Save to playlist" dialog.
+- `/feed/you` overview page.
+- Settings page: theme, autoplay default, playback speed default, reset demo data.
+- PWA: service worker, offline shell, install prompt, proper 192/512 PNG icons and maskable icon, apple-touch-icon.
+- Accessibility pass: keyboard navigation, focus trap in menus and drawer, screen reader labels.
+- Performance: route-level code splitting, image `srcset`/size hints, lazy sections.
+- Push the local repository to GitHub (only when asked) and add a deploy workflow that works with demo mode and with Supabase env vars.
+
+## Out of scope
+
+- Live streaming, Shorts creation, monetization, paid services, a custom backend server.
