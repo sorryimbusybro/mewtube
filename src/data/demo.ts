@@ -1,0 +1,867 @@
+import type {
+  AuthUser,
+  Category,
+  Channel,
+  Comment,
+  Video,
+  VideoWithChannel,
+} from '@/types'
+
+/**
+ * Bundled demo data. This is the single source of truth for DEMO MODE and
+ * mirrors supabase/seed.sql.
+ *
+ * IMPORTANT: sample video URLs below are public, CORS-friendly MP4 files that
+ * were checked to respond with HTTP 206/200. Google's gtv-videos-bucket sample
+ * URLs (BigBuckBunny.mp4, ForBiggerBlazes.mp4, ...) started returning 403 in
+ * 2026, so they are NOT used. See the "Demo data" section of README.md for details.
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+
+/** ISO date for "N days ago" relative to now, so relative dates always look fresh. */
+function daysAgo(days: number, hours = 0): string {
+  return new Date(Date.now() - days * DAY_MS - hours * HOUR_MS).toISOString()
+}
+
+function thumb(seed: string): string {
+  return `https://picsum.photos/seed/mewtube-${seed}/640/360`
+}
+
+function avatar(seed: string): string {
+  return `https://picsum.photos/seed/mewtube-avatar-${seed}/128/128`
+}
+
+function banner(seed: string): string {
+  return `https://picsum.photos/seed/mewtube-banner-${seed}/1600/300`
+}
+
+/** Verified working public sample MP4s. Reused across videos where needed. */
+export const SAMPLE_SOURCES = {
+  bbbFull: 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4',
+  sintelFull: 'https://archive.org/download/Sintel/sintel-2048-surround.mp4',
+  elephantsDream: 'https://archive.org/download/ElephantsDream/ed_1024_512kb.mp4',
+  tearsOfSteel: 'https://archive.org/download/Tears-of-Steel/tears_of_steel_720p.mp4',
+  sintelTrailer: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+  bunnyTrailer: 'https://media.w3.org/2010/05/bunny/trailer.mp4',
+  bunnyMovie: 'https://media.w3.org/2010/05/bunny/movie.mp4',
+  w3Movie: 'https://media.w3.org/2010/05/video/movie_300.mp4',
+  oceans: 'https://vjs.zencdn.net/v/oceans.mp4',
+  flower: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+  sample10: 'https://download.samplelib.com/mp4/sample-10s.mp4',
+  sample15: 'https://download.samplelib.com/mp4/sample-15s.mp4',
+  sample20: 'https://download.samplelib.com/mp4/sample-20s.mp4',
+  sample30: 'https://download.samplelib.com/mp4/sample-30s.mp4',
+  bbb720: 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
+  bbb720Medium:
+    'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_2MB.mp4',
+  bbb720Large:
+    'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_5MB.mp4',
+  bbb360: 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4',
+  bbb360Medium:
+    'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_2MB.mp4',
+  sintel720: 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4',
+  sintel360: 'https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4',
+  jelly720: 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4',
+  jelly360: 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4',
+} as const
+
+/* ------------------------------------ Demo user ------------------------------------ */
+
+export const DEMO_USER: AuthUser = {
+  id: 'demo-user-0001',
+  email: 'demo@mewtube.app',
+  display_name: 'Demo Viewer',
+  avatar_url: avatar('demo-viewer'),
+  isDemo: true,
+}
+
+/* ------------------------------------ Categories ------------------------------------ */
+
+export const DEMO_CATEGORIES: Category[] = [
+  { id: 'all', name: 'All', sort_order: 0 },
+  { id: 'music', name: 'Music', sort_order: 1 },
+  { id: 'gaming', name: 'Gaming', sort_order: 2 },
+  { id: 'live', name: 'Live', sort_order: 3 },
+  { id: 'news', name: 'News', sort_order: 4 },
+  { id: 'sports', name: 'Sports', sort_order: 5 },
+  { id: 'learning', name: 'Learning', sort_order: 6 },
+  { id: 'comedy', name: 'Comedy', sort_order: 7 },
+  { id: 'cooking', name: 'Cooking', sort_order: 8 },
+  { id: 'tech', name: 'Tech', sort_order: 9 },
+  { id: 'travel', name: 'Travel', sort_order: 10 },
+  { id: 'podcasts', name: 'Podcasts', sort_order: 11 },
+  { id: 'fashion', name: 'Fashion', sort_order: 12 },
+  { id: 'science', name: 'Science', sort_order: 13 },
+]
+
+/* ------------------------------------ Channels ------------------------------------ */
+
+type ChannelSeed = Omit<Channel, 'avatar_url' | 'banner_url'>
+
+const channelSeeds: ChannelSeed[] = [
+  {
+    id: 'ch-studio-nimbus',
+    owner_id: null,
+    handle: '@studionimbus',
+    name: 'Studio Nimbus',
+    description: 'Animated short films, behind-the-scenes looks and remastered classics.',
+    subscribers_count: 318000,
+    is_verified: false,
+    created_at: daysAgo(1400),
+  },
+  {
+    id: 'ch-nova-beats',
+    owner_id: null,
+    handle: '@novabeats',
+    name: 'Nova Beats',
+    description: 'Lo-fi, synthwave and focus music for work, study and late-night drives.',
+    subscribers_count: 1920000,
+    is_verified: true,
+    created_at: daysAgo(1150),
+  },
+  {
+    id: 'ch-questline',
+    owner_id: null,
+    handle: '@questline',
+    name: 'Questline',
+    description: 'Let us plays, speedruns and deep dives into the games you love.',
+    subscribers_count: 4310000,
+    is_verified: true,
+    created_at: daysAgo(1820),
+  },
+  {
+    id: 'ch-pixelpaws',
+    owner_id: null,
+    handle: '@pixelpaws',
+    name: 'PixelPaws',
+    description: 'Practical web development, desk setups and tools for builders.',
+    subscribers_count: 2840000,
+    is_verified: true,
+    created_at: daysAgo(1600),
+  },
+  {
+    id: 'ch-cozy-kitchen',
+    owner_id: null,
+    handle: '@thecozykitchen',
+    name: 'The Cozy Kitchen',
+    description: 'Simple, comforting recipes you can make on a weeknight.',
+    subscribers_count: 1150000,
+    is_verified: true,
+    created_at: daysAgo(980),
+  },
+  {
+    id: 'ch-trailmix',
+    owner_id: null,
+    handle: '@trailmix',
+    name: 'TrailMix Travel',
+    description: 'Road trips, carry-on packing and slow travel around the world.',
+    subscribers_count: 862000,
+    is_verified: false,
+    created_at: daysAgo(870),
+  },
+  {
+    id: 'ch-orbital-brief',
+    owner_id: null,
+    handle: '@orbitalbrief',
+    name: 'Orbital Brief',
+    description: 'Clear, calm explainers on the news, climate and space.',
+    subscribers_count: 3050000,
+    is_verified: true,
+    created_at: daysAgo(1300),
+  },
+  {
+    id: 'ch-laughing-labs',
+    owner_id: null,
+    handle: '@laughinglabs',
+    name: 'Laughing Labs',
+    description: 'Sketches, pranks, podcasts and other experiments that went too far.',
+    subscribers_count: 640000,
+    is_verified: false,
+    created_at: daysAgo(760),
+  },
+  {
+    id: 'ch-field-notes',
+    owner_id: null,
+    handle: '@fieldnotes',
+    name: 'Field Notes',
+    description: 'Short, visual lessons in physics, history and how things work.',
+    subscribers_count: 512000,
+    is_verified: true,
+    created_at: daysAgo(1090),
+  },
+  {
+    id: 'ch-ironpulse',
+    owner_id: null,
+    handle: '@ironpulse',
+    name: 'IronPulse Sports',
+    description: 'Highlights, training guides and stories from the world of sport.',
+    subscribers_count: 2270000,
+    is_verified: true,
+    created_at: daysAgo(1500),
+  },
+]
+
+export const DEMO_CHANNELS: Channel[] = channelSeeds.map((c) => ({
+  ...c,
+  avatar_url: avatar(c.id.replace('ch-', '')),
+  banner_url: banner(c.id.replace('ch-', '')),
+}))
+
+const channelById = new Map(DEMO_CHANNELS.map((c) => [c.id, c]))
+
+function mustChannel(id: string): Channel {
+  const channel = channelById.get(id)
+  if (!channel) throw new Error(`Unknown demo channel: ${id}`)
+  return channel
+}
+
+/* ------------------------------------ Videos ------------------------------------ */
+
+type VideoSeed = Omit<Video, 'thumbnail_url' | 'created_at'>
+
+const videoSeeds: VideoSeed[] = [
+  {
+    id: 'mqBBBFull01',
+    channel_id: 'ch-studio-nimbus',
+    title: 'Big Buck Bunny — The Full Animated Short (Remastered)',
+    description:
+      'A gentle giant rabbit wakes up to a beautiful morning, until three woodland bullies ruin his day. What follows is a sweet, funny and beautifully animated tale of oversized revenge.\n\nThis remastered cut is presented in full for free. It is one of the most loved open movies ever made and a perfect way to test the Mewtube player: seek, change speed, go fullscreen and more.\n\nAnimation by Blender Foundation. Licensed under Creative Commons Attribution 3.0.',
+    video_url: SAMPLE_SOURCES.bbbFull,
+    duration_seconds: 596,
+    category_id: 'comedy',
+    tags: ['animation', 'short film', 'blender', 'big buck bunny', 'open movie'],
+    views_count: 18400000,
+    likes_count: 642000,
+    dislikes_count: 4100,
+    comments_count: 1248,
+    published_at: daysAgo(420),
+  },
+  {
+    id: 'mqSintelFl01',
+    channel_id: 'ch-studio-nimbus',
+    title: 'Sintel — A Journey Across the Mountains (Full Animated Film)',
+    description:
+      'A lonely young woman named Sintel travels across harsh mountains and deserts to find the dragon she once nursed back to health. A quiet, emotional fantasy film about loyalty and loss.\n\nSintel is an open movie produced by the Blender Foundation. Watch it in full here and try the theater mode for a wider view.\n\nLicensed under Creative Commons Attribution 3.0.',
+    video_url: SAMPLE_SOURCES.sintelFull,
+    duration_seconds: 888,
+    category_id: 'travel',
+    tags: ['animation', 'fantasy', 'short film', 'dragon', 'open movie'],
+    views_count: 9700000,
+    likes_count: 318000,
+    dislikes_count: 2600,
+    comments_count: 764,
+    published_at: daysAgo(380),
+  },
+  {
+    id: 'mqElephDr01',
+    channel_id: 'ch-studio-nimbus',
+    title: 'Elephants Dream — Inside the Surreal Machine World (Full Film)',
+    description:
+      'Two strangers explore a vast, strange mechanical world that seems to be alive. Elephants Dream is the first open movie ever made and still one of the boldest.\n\nA surreal mix of design, sound and story. Best watched with headphones.\n\nLicensed under Creative Commons Attribution 2.5.',
+    video_url: SAMPLE_SOURCES.elephantsDream,
+    duration_seconds: 654,
+    category_id: 'science',
+    tags: ['animation', 'sci-fi', 'surreal', 'open movie', 'blender'],
+    views_count: 6200000,
+    likes_count: 187000,
+    dislikes_count: 3100,
+    comments_count: 412,
+    published_at: daysAgo(350),
+  },
+  {
+    id: 'mqTearStl01',
+    channel_id: 'ch-studio-nimbus',
+    title: 'Tears of Steel — Robots, Love and Amsterdam (Full Sci-Fi Film)',
+    description:
+      'In a future Amsterdam, a group of scientists and actors try to save the world from robots using a very unusual plan. Tears of Steel mixes live action with visual effects in a way that still looks great.\n\nA full sci-fi short film produced by the Blender Institute.\n\nLicensed under Creative Commons Attribution 3.0.',
+    video_url: SAMPLE_SOURCES.tearsOfSteel,
+    duration_seconds: 734,
+    category_id: 'tech',
+    tags: ['sci-fi', 'short film', 'vfx', 'robots', 'open movie'],
+    views_count: 5800000,
+    likes_count: 204000,
+    dislikes_count: 1900,
+    comments_count: 538,
+    published_at: daysAgo(300),
+  },
+  {
+    id: 'mqLiveLofi1',
+    channel_id: 'ch-nova-beats',
+    title: 'Mewtube Live: Sunset Sessions — Chill Beats (Full Replay)',
+    description:
+      'Missed the stream? Here is the full replay of Sunset Sessions. Warm pads, soft drums and no talking. Perfect for winding down.\n\nFollow Nova Beats to catch the next live session. New mixes every Friday.',
+    video_url: SAMPLE_SOURCES.sample30,
+    duration_seconds: 30,
+    category_id: 'live',
+    tags: ['live', 'lofi', 'chill', 'replay', 'sunset'],
+    views_count: 3210000,
+    likes_count: 98000,
+    dislikes_count: 700,
+    comments_count: 356,
+    published_at: daysAgo(1, 6),
+  },
+  {
+    id: 'mqMidnight1',
+    channel_id: 'ch-nova-beats',
+    title: 'Midnight Drive — Synthwave Mix for Late Night Coding',
+    description:
+      'Retro synths, steady drums and a lot of neon. This mix was made for long nights at the keyboard.\n\nTracklist in the comments. Headphones recommended.',
+    video_url: SAMPLE_SOURCES.jelly720,
+    duration_seconds: 10,
+    category_id: 'music',
+    tags: ['synthwave', 'mix', 'coding', 'night drive', 'electronic'],
+    views_count: 1480000,
+    likes_count: 61000,
+    dislikes_count: 420,
+    comments_count: 214,
+    published_at: daysAgo(45),
+  },
+  {
+    id: 'mqFocusFlow1',
+    channel_id: 'ch-nova-beats',
+    title: 'Deep Focus Piano — 10 Minutes to Clear Your Head',
+    description:
+      'Soft piano loops with a little room noise. Start it, close your tabs and get something done.\n\nPart of the Nova Beats focus series.',
+    video_url: SAMPLE_SOURCES.sample20,
+    duration_seconds: 20,
+    category_id: 'music',
+    tags: ['piano', 'focus', 'study', 'instrumental'],
+    views_count: 2140000,
+    likes_count: 87000,
+    dislikes_count: 510,
+    comments_count: 301,
+    published_at: daysAgo(21),
+  },
+  {
+    id: 'mqBassDrop01',
+    channel_id: 'ch-nova-beats',
+    title: 'How We Produced Our First Bass Drop (Studio Session)',
+    description:
+      'We open the project file and show every layer behind our first big drop: the sub, the saw stack, the sidechain and the reverb that ties it together.\n\nFree preset pack link in the description of the original upload.',
+    video_url: SAMPLE_SOURCES.bbb720Medium,
+    duration_seconds: 10,
+    category_id: 'music',
+    tags: ['music production', 'bass', 'studio', 'fl studio', 'tutorial'],
+    views_count: 412000,
+    likes_count: 19800,
+    dislikes_count: 160,
+    comments_count: 97,
+    published_at: daysAgo(9),
+  },
+  {
+    id: 'mqSpeedrun01',
+    channel_id: 'ch-questline',
+    title: 'Speedrunning the Quiet Library — World Record Attempt',
+    description:
+      'No talking, no shortcuts, just pure movement. We try to break the record in the Quiet Library chapter of the game.\n\nTimestamps for every split are in the pinned comment.',
+    video_url: SAMPLE_SOURCES.bbb360,
+    duration_seconds: 10,
+    category_id: 'gaming',
+    tags: ['speedrun', 'world record', 'gameplay', 'indie game'],
+    views_count: 742000,
+    likes_count: 34800,
+    dislikes_count: 310,
+    comments_count: 144,
+    published_at: daysAgo(6),
+  },
+  {
+    id: 'mqBossFight1',
+    channel_id: 'ch-questline',
+    title: 'We Beat the Final Boss Without Taking Damage',
+    description:
+      'It took 214 tries. Here is the clean run: no hits, no healing, just timing.\n\nWe break down the three attack patterns that matter after the fight.',
+    video_url: SAMPLE_SOURCES.bbb720Large,
+    duration_seconds: 10,
+    category_id: 'gaming',
+    tags: ['boss fight', 'no hit run', 'gaming', 'challenge'],
+    views_count: 2130000,
+    likes_count: 121000,
+    dislikes_count: 640,
+    comments_count: 528,
+    published_at: daysAgo(13),
+  },
+  {
+    id: 'mqGameDev001',
+    channel_id: 'ch-pixelpaws',
+    title: "I Made a Game in 48 Hours — Here's What Broke",
+    description:
+      'A weekend game jam, too much coffee and one bug that cost me four hours. I walk through the scope, the tools and the three things I would do differently.\n\nSource code is on GitHub.',
+    video_url: SAMPLE_SOURCES.sintel720,
+    duration_seconds: 10,
+    category_id: 'gaming',
+    tags: ['game dev', 'game jam', 'indie', 'programming', '48 hours'],
+    views_count: 956000,
+    likes_count: 51200,
+    dislikes_count: 290,
+    comments_count: 233,
+    published_at: daysAgo(4),
+  },
+  {
+    id: 'mqWebPerf01',
+    channel_id: 'ch-pixelpaws',
+    title: 'Why Your Website Feels Slow (And How to Fix It)',
+    description:
+      'Your site can load in under a second and still feel sluggish. In this video we measure the three things users actually notice and fix each one with small, practical changes.\n\nChapters:\n0:00 It is not the bundle size\n1:12 Layout shift\n2:40 Input delay\n4:05 The checklist',
+    video_url: SAMPLE_SOURCES.w3Movie,
+    duration_seconds: 300,
+    category_id: 'tech',
+    tags: ['web development', 'performance', 'javascript', 'frontend'],
+    views_count: 1620000,
+    likes_count: 74300,
+    dislikes_count: 380,
+    comments_count: 312,
+    published_at: daysAgo(11),
+  },
+  {
+    id: 'mqReactTips',
+    channel_id: 'ch-pixelpaws',
+    title: 'React in 2026: 7 Patterns I Actually Use Every Day',
+    description:
+      'Forget the hype. These are the seven React patterns that show up in my real projects: small components, server state, derived state, and more.\n\nWritten version on the blog.',
+    video_url: SAMPLE_SOURCES.sample15,
+    duration_seconds: 16,
+    category_id: 'tech',
+    tags: ['react', 'typescript', 'frontend', 'patterns', 'web development'],
+    views_count: 684000,
+    likes_count: 38900,
+    dislikes_count: 210,
+    comments_count: 186,
+    published_at: daysAgo(3),
+  },
+  {
+    id: 'mqDeskSetup',
+    channel_id: 'ch-pixelpaws',
+    title: 'My Minimal Desk Setup Tour — 2026 Edition',
+    description:
+      'One monitor, one cable and a lot of empty space. Here is everything on my desk and why I removed the rest.\n\nFull parts list below.',
+    video_url: SAMPLE_SOURCES.flower,
+    duration_seconds: 5,
+    category_id: 'tech',
+    tags: ['desk setup', 'minimal', 'workspace', 'productivity', 'gear'],
+    views_count: 523000,
+    likes_count: 24100,
+    dislikes_count: 180,
+    comments_count: 121,
+    published_at: daysAgo(27),
+  },
+  {
+    id: 'mqNewsBrief1',
+    channel_id: 'ch-orbital-brief',
+    title: 'Morning Brief: The 5 Stories That Matter Today',
+    description:
+      'The five stories our editors are following this morning, explained in plain language in under five minutes.\n\nSources are linked in the description of each story on our site.',
+    video_url: SAMPLE_SOURCES.sample15,
+    duration_seconds: 16,
+    category_id: 'news',
+    tags: ['news', 'morning brief', 'daily', 'explainer'],
+    views_count: 388000,
+    likes_count: 14200,
+    dislikes_count: 340,
+    comments_count: 164,
+    published_at: daysAgo(0, 5),
+  },
+  {
+    id: 'mqClimate001',
+    channel_id: 'ch-orbital-brief',
+    title: 'What the New Climate Report Actually Says',
+    description:
+      'Headlines were loud, the report was quiet. We read all 120 pages so you do not have to. Here are the four findings that matter and what they do not mean.\n\nFull report link in the pinned comment.',
+    video_url: SAMPLE_SOURCES.sample20,
+    duration_seconds: 20,
+    category_id: 'news',
+    tags: ['climate', 'news', 'report', 'explainer', 'science'],
+    views_count: 811000,
+    likes_count: 41300,
+    dislikes_count: 920,
+    comments_count: 407,
+    published_at: daysAgo(8),
+  },
+  {
+    id: 'mqJellyDeep',
+    channel_id: 'ch-field-notes',
+    title: 'Under the Waves: Why Jellyfish Rule the Deep',
+    description:
+      'Jellyfish have no brain, no heart and no bones. They also survived five mass extinctions. Here is what makes them so good at staying alive.\n\nPart of the Field Notes ocean series.',
+    video_url: SAMPLE_SOURCES.jelly720,
+    duration_seconds: 10,
+    category_id: 'science',
+    tags: ['ocean', 'jellyfish', 'biology', 'science', 'nature'],
+    views_count: 1910000,
+    likes_count: 104000,
+    dislikes_count: 460,
+    comments_count: 389,
+    published_at: daysAgo(18),
+  },
+  {
+    id: 'mqFootball1',
+    channel_id: 'ch-ironpulse',
+    title: 'Last-Minute Winner — Full Match Highlights',
+    description:
+      'A tense match, a late substitution and one moment of magic in stoppage time. Watch every key moment from the final 15 minutes and the build-up to the winner.\n\nMatch stats in the pinned comment.',
+    video_url: SAMPLE_SOURCES.oceans,
+    duration_seconds: 47,
+    category_id: 'sports',
+    tags: ['football', 'highlights', 'soccer', 'match', 'winner'],
+    views_count: 3450000,
+    likes_count: 132000,
+    dislikes_count: 2100,
+    comments_count: 845,
+    published_at: daysAgo(2),
+  },
+  {
+    id: 'mqRunner001',
+    channel_id: 'ch-ironpulse',
+    title: 'Couch to 5K: The Only Training Plan You Need',
+    description:
+      'Three runs a week, thirty minutes each. This is the simple plan we recommend to every new runner, with tips for shoes, pace and staying motivated.\n\nDownload the plan below.',
+    video_url: SAMPLE_SOURCES.sample30,
+    duration_seconds: 30,
+    category_id: 'sports',
+    tags: ['running', '5k', 'training', 'fitness', 'beginners'],
+    views_count: 1270000,
+    likes_count: 58600,
+    dislikes_count: 330,
+    comments_count: 247,
+    published_at: daysAgo(33),
+  },
+  {
+    id: 'mqPhysics01',
+    channel_id: 'ch-field-notes',
+    title: 'The Physics of Why Planes Stay Up',
+    description:
+      'Most explanations of lift get one thing wrong. In this short lesson we look at air flow, wing shape and Newton to explain how a heavy metal tube stays in the sky.\n\nGreat for students and curious adults.',
+    video_url: SAMPLE_SOURCES.bunnyTrailer,
+    duration_seconds: 33,
+    category_id: 'learning',
+    tags: ['physics', 'planes', 'flight', 'learning', 'science'],
+    views_count: 2890000,
+    likes_count: 143000,
+    dislikes_count: 610,
+    comments_count: 693,
+    published_at: daysAgo(56),
+  },
+  {
+    id: 'mqHistory01',
+    channel_id: 'ch-field-notes',
+    title: 'A History of the Printing Press — From Workshop to World Change',
+    description:
+      'One machine changed who could read, what they could read and how fast ideas spread. Here is how the printing press went from a workshop experiment to a world-changing tool.',
+    video_url: SAMPLE_SOURCES.bunnyMovie,
+    duration_seconds: 596,
+    category_id: 'learning',
+    tags: ['history', 'printing press', 'learning', 'invention'],
+    views_count: 1120000,
+    likes_count: 54300,
+    dislikes_count: 280,
+    comments_count: 208,
+    published_at: daysAgo(74),
+  },
+  {
+    id: 'mqHistory02',
+    channel_id: 'ch-field-notes',
+    title: "History's Strangest Maps",
+    description:
+      'A map with sea monsters, a map that is upside down and a map that is mostly blank. Three strange maps and the stories behind them.',
+    video_url: SAMPLE_SOURCES.sample10,
+    duration_seconds: 10,
+    category_id: 'learning',
+    tags: ['history', 'maps', 'cartography', 'learning'],
+    views_count: 470000,
+    likes_count: 23100,
+    dislikes_count: 140,
+    comments_count: 95,
+    published_at: daysAgo(12),
+  },
+  {
+    id: 'mqPasta0001',
+    channel_id: 'ch-cozy-kitchen',
+    title: 'Creamy Garlic Pasta in 15 Minutes',
+    description:
+      'One pan, seven ingredients and dinner is done. This is our go-to creamy garlic pasta for busy nights.\n\nIngredients:\n- 200g pasta\n- 4 garlic cloves\n- 150ml cream\n- Parmesan, butter, parsley, salt, pepper\n\nFull recipe on our site.',
+    video_url: SAMPLE_SOURCES.sample15,
+    duration_seconds: 16,
+    category_id: 'cooking',
+    tags: ['pasta', 'recipe', 'dinner', 'quick meal', 'garlic'],
+    views_count: 2340000,
+    likes_count: 118000,
+    dislikes_count: 720,
+    comments_count: 562,
+    published_at: daysAgo(15),
+  },
+  {
+    id: 'mqRamen0001',
+    channel_id: 'ch-cozy-kitchen',
+    title: "I Tried Ramen for 30 Days — Here's the Best Bowl",
+    description:
+      'Thirty bowls later, we have opinions. We compare broth, noodles and toppings from simple weeknight versions to a weekend project bowl.\n\nJump to 6:20 for our winning recipe.',
+    video_url: SAMPLE_SOURCES.sample30,
+    duration_seconds: 30,
+    category_id: 'cooking',
+    tags: ['ramen', 'cooking', 'challenge', 'recipe', 'noodles'],
+    views_count: 987000,
+    likes_count: 47200,
+    dislikes_count: 290,
+    comments_count: 277,
+    published_at: daysAgo(29),
+  },
+  {
+    id: 'mqPrank0001',
+    channel_id: 'ch-laughing-labs',
+    title: 'We Pranked Our Editor With a Fake Meeting',
+    description:
+      'Our editor has been asking for a "quick sync" all month. So we booked one. In a room with a cake and a very confused intern.\n\nNo editors were harmed in the making of this video.',
+    video_url: SAMPLE_SOURCES.bbb360Medium,
+    duration_seconds: 10,
+    category_id: 'comedy',
+    tags: ['prank', 'comedy', 'office', 'sketch', 'funny'],
+    views_count: 1540000,
+    likes_count: 92400,
+    dislikes_count: 830,
+    comments_count: 441,
+    published_at: daysAgo(7),
+  },
+  {
+    id: 'mqPodcast01',
+    channel_id: 'ch-laughing-labs',
+    title: 'Two Cats and a Microphone — Ep. 12: Building in Public',
+    description:
+      'This week we talk about shipping small, showing your work early and why our first three episodes were recorded in a closet.\n\nNew episodes every Tuesday. Audio version wherever you listen.',
+    video_url: SAMPLE_SOURCES.sample20,
+    duration_seconds: 20,
+    category_id: 'podcasts',
+    tags: ['podcast', 'comedy', 'building in public', 'talk show'],
+    views_count: 286000,
+    likes_count: 12400,
+    dislikes_count: 95,
+    comments_count: 134,
+    published_at: daysAgo(5),
+  },
+  {
+    id: 'mqRoadtrip1',
+    channel_id: 'ch-trailmix',
+    title: '7 Days on the Road: Pacific Coast Highway',
+    description:
+      'Seven days, 1,100 kilometres and too many scenic stops to count. Here is our full route along the Pacific Coast Highway with campsites, food stops and budget breakdown.\n\nMap link below.',
+    video_url: SAMPLE_SOURCES.sintelTrailer,
+    duration_seconds: 52,
+    category_id: 'travel',
+    tags: ['road trip', 'travel', 'pacific coast', 'van life', 'usa'],
+    views_count: 1320000,
+    likes_count: 64700,
+    dislikes_count: 350,
+    comments_count: 258,
+    published_at: daysAgo(19),
+  },
+  {
+    id: 'mqPacking01',
+    channel_id: 'ch-trailmix',
+    title: 'How to Pack a Carry-On for 2 Weeks',
+    description:
+      'Everything I took for two weeks in one small bag. The packing list, the tricks that actually save space and the two things I always regret bringing.',
+    video_url: SAMPLE_SOURCES.flower,
+    duration_seconds: 5,
+    category_id: 'travel',
+    tags: ['packing', 'carry-on', 'travel tips', 'minimal travel'],
+    views_count: 764000,
+    likes_count: 36900,
+    dislikes_count: 210,
+    comments_count: 143,
+    published_at: daysAgo(24),
+  },
+  {
+    id: 'mqStyleLook1',
+    channel_id: 'ch-studio-nimbus',
+    title: '5 Wardrobe Essentials That Always Work',
+    description:
+      'Five pieces, endless outfits. Our stylist explains why a good white shirt, dark trousers and a structured jacket never go out of style, with three ways to wear each.',
+    video_url: SAMPLE_SOURCES.sintel360,
+    duration_seconds: 10,
+    category_id: 'fashion',
+    tags: ['fashion', 'style', 'wardrobe', 'essentials', 'outfit'],
+    views_count: 598000,
+    likes_count: 26400,
+    dislikes_count: 230,
+    comments_count: 118,
+    published_at: daysAgo(16),
+  },
+]
+
+export const DEMO_VIDEOS: VideoWithChannel[] = videoSeeds.map((video) => ({
+  ...video,
+  thumbnail_url: thumb(video.id),
+  created_at: video.published_at,
+  channel: mustChannel(video.channel_id),
+}))
+
+/* ------------------------------------ Comments ------------------------------------ */
+
+function comment(
+  id: string,
+  videoId: string,
+  authorName: string,
+  content: string,
+  days: number,
+  likes: number,
+  handle: string,
+): Comment {
+  return {
+    id,
+    video_id: videoId,
+    author_id: `demo-commenter-${handle}`,
+    author_name: authorName,
+    author_avatar_url: avatar(`commenter-${handle}`),
+    content,
+    likes_count: likes,
+    parent_id: null,
+    created_at: daysAgo(days),
+  }
+}
+
+export const DEMO_COMMENTS: Comment[] = [
+  comment(
+    'cmt-0001',
+    'mqBBBFull01',
+    '@MiaDraws',
+    'The remaster looks so clean. That opening shot with the butterfly still holds up after all these years.',
+    12,
+    342,
+    'mia',
+  ),
+  comment(
+    'cmt-0002',
+    'mqBBBFull01',
+    '@nightowl_ben',
+    'Came for the bunny, stayed for the squirrel revenge plot. 10/10.',
+    9,
+    118,
+    'ben',
+  ),
+  comment(
+    'cmt-0003',
+    'mqMidnight1',
+    '@sofia.codes',
+    'This is on repeat while I finish my side project. The bassline at the halfway point is perfect.',
+    5,
+    64,
+    'sofia',
+  ),
+  comment(
+    'cmt-0004',
+    'mqMidnight1',
+    '@dev_marcus',
+    'Tracklist please! Second track is an instant add to my playlist.',
+    4,
+    27,
+    'marcus',
+  ),
+  comment(
+    'cmt-0005',
+    'mqBossFight1',
+    '@pixel_priya',
+    '214 tries is real dedication. The third phase looks impossible until you see the dodge pattern.',
+    6,
+    203,
+    'priya',
+  ),
+  comment(
+    'cmt-0006',
+    'mqBossFight1',
+    '@questline',
+    'Timestamps are in the pinned comment. Which boss should we try next?',
+    6,
+    88,
+    'questline-official',
+  ),
+  comment(
+    'cmt-0007',
+    'mqWebPerf01',
+    '@frontend_finn',
+    'The layout shift part finally made it click for me. Sharing this with my whole team.',
+    8,
+    156,
+    'finn',
+  ),
+  comment(
+    'cmt-0008',
+    'mqWebPerf01',
+    '@lena_builds',
+    'Would love a follow-up on measuring input delay in the field.',
+    7,
+    41,
+    'lena',
+  ),
+  comment(
+    'cmt-0009',
+    'mqReactTips',
+    '@TypeScriptTara',
+    'Pattern 4 saved me a whole weekend of refactoring. Short and useful, no fluff.',
+    2,
+    73,
+    'tara',
+  ),
+  comment(
+    'cmt-0010',
+    'mqPasta0001',
+    '@homecook_ali',
+    'Made this tonight with spinach. The whole family asked for it again tomorrow.',
+    10,
+    221,
+    'ali',
+  ),
+  comment(
+    'cmt-0011',
+    'mqPasta0001',
+    '@cozy-kitchen',
+    'Tip: save a cup of pasta water before draining. It makes the sauce silky.',
+    9,
+    96,
+    'cozy-kitchen-official',
+  ),
+  comment(
+    'cmt-0012',
+    'mqFootball1',
+    '@touchline_tom',
+    'That final ball was unbelievable. Watched the last minute four times.',
+    1,
+    187,
+    'tom',
+  ),
+  comment(
+    'cmt-0013',
+    'mqRoadtrip1',
+    '@wanderlust_yuki',
+    'Adding this exact route to my summer plans. Which campsite was your favourite?',
+    14,
+    58,
+    'yuki',
+  ),
+  comment(
+    'cmt-0014',
+    'mqHistory01',
+    '@teacher_dan',
+    'Using this in class next week. Perfect length and very clear.',
+    30,
+    109,
+    'dan',
+  ),
+  comment(
+    'cmt-0015',
+    'mqLiveLofi1',
+    '@chillcharlie',
+    'The replay sounds even better than the live stream. Great set!',
+    1,
+    34,
+    'charlie',
+  ),
+  comment(
+    'cmt-0016',
+    'mqJellyDeep',
+    '@ocean_ana',
+    'I had no idea jellyfish were older than trees. Great video.',
+    11,
+    77,
+    'ana',
+  ),
+]
