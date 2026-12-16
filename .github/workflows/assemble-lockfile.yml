@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l .lockchunks
-          if [ ! -f .lockchunks/part-04 ]; then
+          if [ ! -f .lockchunks/part-04b ]; then
             echo "Not all chunks are present yet. Nothing to do."
             exit 0
           fi
