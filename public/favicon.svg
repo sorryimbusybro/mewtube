@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Mewtube</title>
+  <!-- Cat ears -->
+  <path d="M13 22 L15 3 L31 13 Z" fill="#ff0033" />
+  <path d="M51 22 L49 3 L33 13 Z" fill="#ff0033" />
+  <!-- Play badge body -->
+  <rect x="5" y="13" width="54" height="46" rx="14" fill="#ff0033" />
+  <!-- Play triangle -->
+  <path d="M26 25 L44 36 L26 47 Z" fill="#ffffff" />
+</svg>
