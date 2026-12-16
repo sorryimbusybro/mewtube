@@ -21,26 +21,36 @@ main.tsx
                   ├─ /                 HomePage
                   ├─ /results          ResultsPage
                   ├─ /watch            WatchPage
-                  ├─ /feed/:section    FeedPage (category feeds) | ComingSoonPage
-                  ├─ /playlist         ComingSoonPage (Watch later / Liked videos)
-                  ├─ /shorts           ComingSoonPage
-                  ├─ /upload           ComingSoonPage
-                  ├─ /channel/:id      ComingSoonPage
-                  └─ *                 NotFoundPage
+                  ├─ /shorts, /shorts/:id  ShortsPage
+                  ├─ /upload           UploadPage
+                  ├─ /channel/:channelId   ChannelPage
+                  ├─ /@handle          ChannelView via HandleRoutePage
+                  ├─ /history, /library, /playlists, /you, /notifications  dedicated pages
+                  ├─ /playlist, /playlist/:playlistId  PlaylistDetailPage
+                  ├─ /feed/:section    FeedPage (category feeds, subscriptions, you, history, playlists, notifications)
+                  ├─ /coming-soon      ComingSoonPage
+                  └─ *                 HandleRoutePage -> ChannelView for /@handle, else NotFoundPage
 ```
 
 ## 2. Routing map
 
-| Route | Page | Status in piece 1 |
+| Route | Page | Status |
 | --- | --- | --- |
-| `/` | `HomePage` | Live: category chips + video grid. Category is local state, not in the URL. |
+| `/` | `HomePage` | Live: category chips + video grid (shorts excluded). Category is local state, not in the URL. |
 | `/results?search_query=...` | `ResultsPage` | Live: search results grid. Empty query shows a prompt; no match shows an empty state. |
-| `/watch?v=ID` | `WatchPage` | Live: player, info, actions, description, comments, Up next. Missing id shows "This video isn't available". |
-| `/feed/trending` | `FeedPage` | Live: all videos sorted by views. |
-| `/feed/music`, `/feed/gaming`, `/feed/news`, `/feed/sports`, `/feed/learning` | `FeedPage` | Live: category feeds (newest first). Mapping in `CATEGORY_FEEDS` in `navItems.ts`. |
-| `/feed/subscriptions`, `/feed/you`, `/feed/history`, `/feed/playlists`, `/feed/notifications` | `ComingSoonPage` | Placeholder with title, description and Back to Home. |
-| `/shorts`, `/upload`, `/channel/:channelId`, `/playlist?list=WL\|LL` | `ComingSoonPage` | Placeholder. Watch later and Liked videos get their own copy. |
-| anything else | `NotFoundPage` | 404-style empty state. |
+| `/watch?v=ID` | `WatchPage` | Live: player, info, actions, Save picker, queue panel, description, comments (sort, likes, replies), Up next. Missing id shows "This video isn't available". |
+| `/shorts`, `/shorts/:id` | `ShortsPage` | Live: vertical scroll-snap player with up/down arrows, like, comment link and share. |
+| `/channel/:channelId`, `/@handle` | `ChannelPage` / `HandleRoutePage` | Live: banner, avatar, Subscribe, tabs Home / Videos / Shorts (if any) / About. |
+| `/upload` | `UploadPage` | Live: file or URL source, metadata, thumbnail, visibility. |
+| `/history`, `/feed/history` | `HistoryPage` | Live: remove one, clear all. |
+| `/library` | `LibraryPage` | Live: shortcuts to history, playlists, watch later and liked videos. |
+| `/playlists`, `/feed/playlists` | `PlaylistsPage` | Live: system playlists (Watch later, Liked videos) and custom playlists with create/rename/delete. |
+| `/playlist`, `/playlist/:playlistId` | `PlaylistDetailPage` | Live: items with remove and play all (`list=WL\|LL\|customId`). |
+| `/feed/subscriptions` | `SubscriptionsPage` | Live: latest videos from subscribed channels, channel chips, empty state. |
+| `/you`, `/feed/you` | `YouPage` | Live: avatar, handle, tabs History / Playlists / Liked / Watch later / Your videos (`?tab=`). |
+| `/notifications`, `/feed/notifications` | `NotificationsPage` | Live: list, mark all as read, header unread badge. |
+| `/feed/trending`, `/feed/music`, ... | `FeedPage` | Live: category feeds (trending = all by views; others newest first per `CATEGORY_FEEDS`). |
+| anything else | `NotFoundPage` | 404-style empty state (`HandleRoutePage` sends `/@...` paths to the channel view). |
 
 `ScrollToTop` scrolls to the top when the pathname or query changes. The mobile drawer closes on navigation.
 
@@ -71,14 +81,16 @@ Page / feature hook
 
 | Group | Methods |
 | --- | --- |
-| Catalog | `listCategories()`, `listVideos(query?)`, `getVideo(id)`, `getVideosByIds(ids)`, `getRecommendedVideos(videoId, limit?)`, `getChannel(id)` |
-| Comments | `listComments(videoId)`, `addComment(input)` |
+| Catalog | `listCategories()`, `listVideos(query?)`, `getVideo(id)`, `getVideosByIds(ids)`, `getRecommendedVideos(videoId, limit?)`, `getChannel(id)`, `getChannelByHandle(handle)`, `updateChannel(channelId, input)`, `ensureUserChannel(userId)` |
+| Comments | `listComments(videoId, sort?: CommentSort)`, `addComment(input)`, `getUserCommentLikes(userId, videoId)`, `setCommentLike(userId, commentId, liked)` |
 | Reactions | `getUserReaction(userId, videoId)`, `setVideoReaction(userId, videoId, value \| null)` |
-| Subscriptions | `getSubscribedChannelIds(userId)`, `setSubscription(userId, channelId, subscribed)` |
-| Library | `listWatchLater(userId)`, `toggleWatchLater(userId, videoId)`, `listLikedVideos(userId)`, `listWatchHistory(userId, limit?)`, `recordWatchHistory(userId, videoId, progressSeconds)` |
-| Upload | `createVideo(input)` |
+| Subscriptions | `getSubscribedChannelIds(userId)`, `setSubscription(userId, channelId, subscribed)`, `listSubscriptionVideos(userId, options?)` |
+| Library | `listWatchLater(userId)`, `toggleWatchLater(userId, videoId)`, `listLikedVideos(userId)`, `listWatchHistory(userId, limit?)`, `recordWatchHistory(userId, videoId, progressSeconds)`, `removeWatchHistory(userId, videoId)`, `clearWatchHistory(userId)` |
+| Playlists | `listPlaylists(userId)`, `getPlaylist(playlistId, userId?)`, `createPlaylist(input)`, `updatePlaylist(input)`, `deletePlaylist(playlistId, userId)`, `addToPlaylist(playlistId, videoId)`, `removeFromPlaylist(playlistId, videoId)`, `isInPlaylist(playlistId, videoId)` |
+| Notifications | `listNotifications(userId)`, `getUnreadNotificationCount(userId)`, `markNotificationRead(userId, notificationId)`, `markAllNotificationsRead(userId)` |
+| Upload | `createVideo(input)`, `uploadToBucket(bucket, userId, file, onProgress?)` |
 
-`VideoQuery`: `{ categoryId?, channelId?, query?, sort?: 'relevance' | 'newest' | 'views', limit?, offset?, excludeVideoId? }`.
+`VideoQuery`: `{ categoryId?, channelId?, query?, sort?: 'relevance' | 'newest' | 'views', limit?, offset?, excludeVideoId?, includeShorts?, includeAll? }` (`includeAll` is cast in owner-only queries to bypass the public visibility filter).
 
 ### DemoRepository behavior
 
@@ -86,8 +98,13 @@ Page / feature hook
 - Search: case-insensitive, every whitespace-separated term must appear in title, description, tags, channel name or category.
 - Recommendations: same category first (by views), then the rest by views, never the current video.
 - User state is stored per user id (`demo-user-0001` for the demo viewer, `demo-<email>` for email sign-ins).
-- `toggleWatchLater` prepends the video id and returns the new state.
+- `toggleWatchLater` prepends the video id and returns the new state. System playlists use ids `WL` (Watch later) and `LL` (Liked videos); their items are derived from watch later and liked video ids.
 - `recordWatchHistory` keeps one entry per video (max 100), newest first, with a snapshot of the video.
+- Playlists and their items are stored in `mewtube:demo:playlists` and `mewtube:demo:playlistItems:<playlistId>`.
+- Visibility: `listVideos` returns public non-short videos by default; owner queries pass `includeAll`. Shorts are returned when `includeShorts` is set.
+- Uploads: uploaded videos live in `mewtube:demo:videos`; user channels in `mewtube:demo:userChannels`; `uploadToBucket` returns an object URL in demo mode.
+- Comment likes live in `mewtube:demo:commentLikes:<userId>` with count deltas in `mewtube:demo:commentDeltas`.
+- Notifications are seeded on first read from `DEMO_NOTIFICATIONS` into `mewtube:demo:notifications:<userId>`.
 
 ### SupabaseRepository behavior
 
@@ -95,7 +112,9 @@ Page / feature hook
 - Search: `title.ilike.%q%` OR `description.ilike.%q%` after stripping PostgREST filter characters. Tag and channel-name search are not included in Supabase mode yet (demo mode searches them).
 - Watch later is a `playlists` row with `kind = 'watch_later'`, created on first use, ordered by `position desc`.
 - Counters (`likes_count`, `dislikes_count`, `comments_count`, `subscribers_count`) are maintained by database triggers as deltas, so seeded demo counts stay intact.
-- Comments store `author_name` and `author_avatar_url` snapshots so reads need no join.
+- Comments store `author_name` and `author_avatar_url` snapshots so reads need no join. Comment likes use the `comment_likes` table.
+- Notifications come from the `notifications` table, filled by triggers on new public videos and comment likes.
+- Uploads go to the `videos` and `thumbnails` storage buckets under `{userId}/...`, then a public URL is saved through `createVideo`.
 
 ## 4. State management
 
@@ -108,6 +127,10 @@ No global state library. State lives where it is used:
 | Sidebar collapsed | `AppShell` | `mewtube:ui:sidebar-collapsed` |
 | Mobile drawer open | `AppShell` | none |
 | Autoplay | `WatchPage` | `mewtube:ui:autoplay` (default on) |
+| Queue | `WatchPage` + `features/videos/prefs.ts` | `mewtube:ui:queue` (`mewtube:queue-changed` window event) |
+| Hidden videos | `VideoGrid` / `UpNextList` + prefs | `mewtube:ui:hidden` |
+| Notifications badge | `Header` | via repository; refreshes on `mewtube:notifications-changed` and route change |
+| Custom playlists, history, subscriptions, uploads | feature pages | via repository |
 | Theater mode | `WatchPage` | none (resets on navigation) |
 | Active home category | `HomePage` | none |
 | Video lists | `useVideos(query, options)` in `features/videos/useVideos.ts` | none; queries are compared with `JSON.stringify` so inline objects do not re-fetch |
@@ -140,9 +163,11 @@ Full definitions, indexes, triggers and RLS policies are in `supabase/schema.sql
 | `profiles` | `id uuid PK` -> `auth.users(id)` | `email`, `display_name`, `handle` (unique), `avatar_url`, `bio`, `created_at`, `updated_at`. Auto-created by trigger `on_auth_user_created`. |
 | `categories` | `id text PK` | `name`, `sort_order`. Public read, managed by SQL. |
 | `channels` | `id text PK` | `owner_id` -> `profiles(id)` (null for seeded channels), `handle` unique, `name`, `avatar_url`, `banner_url`, `description`, `subscribers_count`, `is_verified`. |
-| `videos` | `id text PK` (default `mq` + 9 hex chars) | `channel_id`, `title`, `description`, `thumbnail_url`, `video_url`, `duration_seconds`, `category_id`, `tags text[]`, `views_count`, `likes_count`, `dislikes_count`, `comments_count`, `published_at`. Indexes on channel, category+published, published, views, tags (GIN), full-text title/description (GIN). |
+| `videos` | `id text PK` (default `mq` + 9 hex chars) | `channel_id`, `title`, `description`, `thumbnail_url`, `video_url`, `duration_seconds`, `category_id`, `tags text[]`, `views_count`, `likes_count`, `dislikes_count`, `comments_count`, `published_at`, `visibility` (`public`/`unlisted`/`private`, default `public`), `is_short boolean` (default `false`). Indexes on channel, category+published, published, views, tags (GIN), full-text title/description (GIN), and short+published. |
 | `comments` | `id text PK` | `video_id`, `author_id` -> `profiles(id)` (null for seeded commenters), `author_name`, `author_avatar_url`, `content` (1-2000 chars), `likes_count`, `parent_id` -> `comments(id)` for future threads. |
 | `likes` | PK `(user_id, video_id)` | `value smallint` in (-1, 1). |
+| `comment_likes` | PK `(user_id, comment_id)` | Owner-only rows; trigger updates `comments.likes_count`. |
+| `notifications` | `id text PK` | `user_id`, `kind` (`upload`/`comment_like`/`video_like`), `title`, `body`, `video_id`, `actor_name`, `actor_avatar_url`, `read`, `created_at`. |
 | `subscriptions` | PK `(subscriber_id, channel_id)` | `notifications boolean`. |
 | `playlists` | `id text PK` | `user_id`, `title`, `description`, `visibility` (`public`/`unlisted`/`private`), `kind` (`custom`/`watch_later`/`liked`). Partial unique index: one system playlist per user and kind. |
 | `playlist_items` | `id text PK` | `playlist_id`, `video_id`, `position`, unique `(playlist_id, video_id)`. |
@@ -155,19 +180,23 @@ Triggers:
 - `apply_like_delta()` on `likes` insert/update/delete -> adjusts `videos.likes_count` / `dislikes_count`.
 - `apply_comment_delta()` on `comments` insert/delete -> adjusts `videos.comments_count`.
 - `apply_subscription_delta()` on `subscriptions` insert/delete -> adjusts `channels.subscribers_count`.
+- `apply_comment_like_delta()` on `comment_likes` insert/delete -> adjusts `comments.likes_count`.
+- `notify_new_video()` on `videos` insert -> adds `notifications` rows for subscribers when the video is public and not a short (`videos_notify_subscribers`).
+- `notify_comment_like()` on `comment_likes` insert -> notifies the comment author (`comment_likes_notify_author`).
 
 RLS summary:
 
 - Public read (`select using (true)`): `profiles`, `categories`, `channels`, `videos`, `comments`.
 - Owner-only write on those: profiles (own row), channels (owner), videos (owner of the channel), comments (author).
-- Private to the owner (`auth.uid() = ...`) for both read and write: `likes`, `subscriptions`, `watch_history`.
+- `videos` select policy: `visibility = 'public'` OR `visibility = 'unlisted'` OR the viewer owns the channel.
+- Private to the owner (`auth.uid() = ...`) for both read and write: `likes`, `comment_likes`, `subscriptions`, `watch_history`, `notifications`.
 - Playlists: readable when `visibility = 'public'` or owned; writable by the owner. `playlist_items` follow the visibility/ownership of their playlist.
 
 Storage buckets (`supabase/storage.sql`): `avatars` (2 MB images), `thumbnails` (5 MB images), `videos` (500 MB MP4/WebM/MOV). Public read; signed-in users can write only inside a folder named with their own user id (`{userId}/...`).
 
 ## 7. Demo seed data and `seed.sql`
 
-`src/data/demo.ts` is the source of truth for demo mode: 14 categories, 10 channels, 29 videos, 16 comments, and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
+`src/data/demo.ts` is the source of truth for demo mode: 14 categories, 10 channels, 29 videos + 5 Shorts, 16 comments, 4 notification templates, and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
 
 Run `npm run seed:generate` after changing demo data. Seeded channels and comments have `owner_id` / `author_id` set to `null` because they are not auth users.
 
@@ -178,9 +207,8 @@ Run `npm run seed:generate` after changing demo data. Seeded channels and commen
 - ESLint flat config (`eslint.config.js`): `@eslint/js` recommended, `typescript-eslint` recommended, `react-hooks` recommended, `react-refresh` (warn only for files that export non-components; context files are kept separate from components).
 - PWA: `public/manifest.webmanifest` (name/short_name "Mewtube", standalone, `theme_color` `#0f0f0f`, SVG icon) and `public/favicon.svg`. No service worker yet (piece 4).
 
-## 9. Extending the app (piece 2-4 hooks)
+## 9. Still open
 
 - **Auth pages (piece 2):** use `useAuth()`; routes `/signin`, `/signup` can call `signIn`, `signUp`, `signInDemo`. Replace the header `AuthMenu` trigger with links to those pages if wanted.
-- **Upload (piece 3):** `UploadPage` uploads to the `videos` and `thumbnails` buckets under `{userId}/...`, gets a public URL, then calls `repository.createVideo({ channelId, title, description, thumbnailUrl, videoUrl, durationSeconds, categoryId, tags })`. Creating a channel row for the user (`owner_id = userId`) is part of that piece.
-- **Comment polish (piece 3):** `parent_id` and `comments.updated_at` are already in the schema.
-- **Library pages (piece 4):** replace the `ComingSoonPage` routes with real pages using `listWatchHistory`, `listWatchLater`, `listLikedVideos`, and new playlist methods on the repository.
+- **Settings page, PWA service worker, accessibility and performance pass.**
+- Captions and video quality are placeholders; download is intentionally not implemented.

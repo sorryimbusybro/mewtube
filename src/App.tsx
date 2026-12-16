@@ -8,12 +8,22 @@ import { ResultsPage } from '@/pages/ResultsPage'
 import { WatchPage } from '@/pages/WatchPage'
 import { FeedPage } from '@/pages/FeedPage'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
+import { ChannelPage, HandleRoutePage } from '@/pages/ChannelPage'
+import { UploadPage } from '@/pages/UploadPage'
+import { HistoryPage } from '@/pages/HistoryPage'
+import { LibraryPage } from '@/pages/LibraryPage'
+import { PlaylistsPage } from '@/pages/PlaylistsPage'
+import { PlaylistDetailPage } from '@/pages/PlaylistDetailPage'
+import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
+import { YouPage } from '@/pages/YouPage'
+import { NotificationsPage } from '@/pages/NotificationsPage'
+import { ShortsPage } from '@/pages/ShortsPage'
 
 /** Scroll to the top when the route (path or query) changes. */
 function ScrollToTop() {
   const { pathname, search } = useLocation()
   useEffect(() => {
+    if (window.location.hash) return
     window.scrollTo({ top: 0 })
   }, [pathname, search])
   return null
@@ -31,11 +41,24 @@ export default function App() {
               <Route path="results" element={<ResultsPage />} />
               <Route path="watch" element={<WatchPage />} />
               <Route path="feed/:section" element={<FeedPage />} />
-              <Route path="playlist" element={<ComingSoonPage preset="playlist" />} />
-              <Route path="shorts" element={<ComingSoonPage preset="shorts" />} />
-              <Route path="upload" element={<ComingSoonPage preset="upload" />} />
-              <Route path="channel/:channelId" element={<ComingSoonPage preset="channel" />} />
-              <Route path="*" element={<NotFoundPage />} />
+              <Route path="feed/subscriptions" element={<SubscriptionsPage />} />
+              <Route path="feed/you" element={<YouPage />} />
+              <Route path="feed/history" element={<HistoryPage />} />
+              <Route path="feed/playlists" element={<PlaylistsPage />} />
+              <Route path="feed/notifications" element={<NotificationsPage />} />
+              <Route path="you" element={<YouPage />} />
+              <Route path="history" element={<HistoryPage />} />
+              <Route path="library" element={<LibraryPage />} />
+              <Route path="playlists" element={<PlaylistsPage />} />
+              <Route path="playlist" element={<PlaylistDetailPage />} />
+              <Route path="playlist/:playlistId" element={<PlaylistDetailPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="upload" element={<UploadPage />} />
+              <Route path="channel/:channelId" element={<ChannelPage />} />
+              <Route path="shorts" element={<ShortsPage />} />
+              <Route path="shorts/:shortId" element={<ShortsPage />} />
+              <Route path="coming-soon" element={<ComingSoonPage />} />
+              <Route path="*" element={<HandleRoutePage />} />
             </Route>
           </Routes>
         </BrowserRouter>

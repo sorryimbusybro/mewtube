@@ -33,9 +33,9 @@ Read this file before you change code. It describes the project rules, the folde
 | --- | --- |
 | `src/components/ui/` | Small reusable UI pieces with no data fetching: Avatar, EmptyState, IconButton, Logo, VerifiedBadge |
 | `src/components/layout/` | App frame: AppShell, Header, Sidebar, MobileNav, MobileDrawer, navItems |
-| `src/components/video/` | Video-specific presentational components: VideoCard, VideoGrid, VideoCardSkeleton, CategoryChips, VideoPlayer, UpNextList, DescriptionBox |
+| `src/components/video/` | Video-specific presentational components: VideoCard, VideoMenu, VideoGrid, VideoCardSkeleton, CategoryChips, VideoPlayer, UpNextList, DescriptionBox |
 | `src/pages/` | One component per route. Pages compose features and components and own route-level state |
-| `src/features/<name>/` | Feature logic: hooks, provider/context files and feature-only components. Existing: auth, comments, videos, search, toast. Planned: playlists, subscriptions, history, upload (each has a README) |
+| `src/features/<name>/` | Feature logic: hooks, provider/context files and feature-only components. Existing: auth, comments, videos (hook + `prefs.ts` for queue/hidden), search, playlists (PlaylistPicker), queue (QueuePanel), notifications (events), subscriptions, history, upload, toast |
 | `src/hooks/` | Generic reusable hooks: useTheme, useMediaQuery, useClickOutside |
 | `src/lib/` | Framework-free helpers: config.ts, format.ts, validation |
 | `src/lib/supabase/` | Supabase client only (`client.ts`) |

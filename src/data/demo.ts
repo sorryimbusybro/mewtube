@@ -3,6 +3,7 @@ import type {
   Category,
   Channel,
   Comment,
+  NotificationItem,
   Video,
   VideoWithChannel,
 } from '@/types'
@@ -688,9 +689,100 @@ const videoSeeds: VideoSeed[] = [
   },
 ]
 
-export const DEMO_VIDEOS: VideoWithChannel[] = videoSeeds.map((video) => ({
+/* ------------------------------------ Shorts ------------------------------------ */
+
+function shortThumb(seed: string): string {
+  return `https://picsum.photos/seed/mewtube-short-${seed}/360/640`
+}
+
+const shortSeeds: VideoSeed[] = [
+  {
+    id: 'mqShort001',
+    channel_id: 'ch-nova-beats',
+    title: 'Three seconds of calm before the beat drops 🎧',
+    description: 'A tiny sunset loop from the next Nova Beats mix. Full track on the channel.',
+    video_url: SAMPLE_SOURCES.sample10,
+    duration_seconds: 10,
+    category_id: 'music',
+    tags: ['shorts', 'lofi', 'loop'],
+    views_count: 2400000,
+    likes_count: 185000,
+    dislikes_count: 900,
+    comments_count: 312,
+    published_at: daysAgo(2),
+    is_short: true,
+  },
+  {
+    id: 'mqShort002',
+    channel_id: 'ch-laughing-labs',
+    title: 'POV: you try to explain your code to a cat 🐈',
+    description: 'The cat understood more than the product manager did. #shorts',
+    video_url: SAMPLE_SOURCES.bbb720,
+    duration_seconds: 10,
+    category_id: 'comedy',
+    tags: ['shorts', 'comedy', 'cat'],
+    views_count: 5100000,
+    likes_count: 412000,
+    dislikes_count: 2400,
+    comments_count: 890,
+    published_at: daysAgo(3),
+    is_short: true,
+  },
+  {
+    id: 'mqShort003',
+    channel_id: 'ch-questline',
+    title: 'This boss dodge pattern took 200 tries 😤 #shorts',
+    description: 'One perfect dodge loop. The full guide is on the channel.',
+    video_url: SAMPLE_SOURCES.jelly360,
+    duration_seconds: 10,
+    category_id: 'gaming',
+    tags: ['shorts', 'gaming', 'boss fight'],
+    views_count: 8900000,
+    likes_count: 693000,
+    dislikes_count: 5100,
+    comments_count: 1204,
+    published_at: daysAgo(1),
+    is_short: true,
+  },
+  {
+    id: 'mqShort004',
+    channel_id: 'ch-field-notes',
+    title: 'Why the sky turns orange at sunset 🌇 #shorts',
+    description: 'Rayleigh scattering in ten seconds. More in the full lesson.',
+    video_url: SAMPLE_SOURCES.sample15,
+    duration_seconds: 15,
+    category_id: 'learning',
+    tags: ['shorts', 'science', 'sunset'],
+    views_count: 1700000,
+    likes_count: 129000,
+    dislikes_count: 600,
+    comments_count: 208,
+    published_at: daysAgo(4),
+    is_short: true,
+  },
+  {
+    id: 'mqShort005',
+    channel_id: 'ch-cozy-kitchen',
+    title: 'One-pan garlic pasta in 15 seconds 🍝 #shorts',
+    description: 'Full recipe video is linked on the channel.',
+    video_url: SAMPLE_SOURCES.sample20,
+    duration_seconds: 20,
+    category_id: 'cooking',
+    tags: ['shorts', 'cooking', 'pasta'],
+    views_count: 3800000,
+    likes_count: 274000,
+    dislikes_count: 1300,
+    comments_count: 540,
+    published_at: daysAgo(5),
+    is_short: true,
+  },
+]
+
+export const DEMO_VIDEOS: VideoWithChannel[] = [...videoSeeds, ...shortSeeds].map((video) => ({
   ...video,
-  thumbnail_url: thumb(video.id),
+  is_short: video.is_short ?? false,
+  visibility: 'public' as const,
+  thumbnail_url: video.is_short ? shortThumb(video.id) : thumb(video.id),
   created_at: video.published_at,
   channel: mustChannel(video.channel_id),
 }))
@@ -864,4 +956,58 @@ export const DEMO_COMMENTS: Comment[] = [
     77,
     'ana',
   ),
+]
+
+/* ---------------------------------- Notifications ---------------------------------- */
+
+/** Seeded notifications for the demo user. Shown until the user marks them read. */
+export const DEMO_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'ntf-0001',
+    user_id: DEMO_USER.id,
+    kind: 'upload',
+    title: 'Nova Beats posted a new video',
+    body: 'Mewtube Live: Sunset Sessions — Chill Beats (Full Replay)',
+    link: '/watch?v=mqLiveLofi1',
+    thumbnail_url: thumb('mqLiveLofi1'),
+    channel_name: 'Nova Beats',
+    read: false,
+    created_at: daysAgo(1, 6),
+  },
+  {
+    id: 'ntf-0002',
+    user_id: DEMO_USER.id,
+    kind: 'upload',
+    title: 'Questline posted a new video',
+    body: 'Boss Fight Guide: The 214-Try Win',
+    link: '/watch?v=mqBossFight1',
+    thumbnail_url: thumb('mqBossFight1'),
+    channel_name: 'Questline',
+    read: false,
+    created_at: daysAgo(2),
+  },
+  {
+    id: 'ntf-0003',
+    user_id: DEMO_USER.id,
+    kind: 'comment_like',
+    title: '@sofia.codes liked your comment',
+    body: '“This is on repeat while I finish my side project.”',
+    link: '/watch?v=mqMidnight1',
+    thumbnail_url: thumb('mqMidnight1'),
+    channel_name: 'Nova Beats',
+    read: false,
+    created_at: daysAgo(3),
+  },
+  {
+    id: 'ntf-0004',
+    user_id: DEMO_USER.id,
+    kind: 'video_like',
+    title: 'Studio Nimbus and 42 others liked your video',
+    body: 'Your latest upload is getting attention.',
+    link: '/feed/you',
+    thumbnail_url: thumb('mqStyleLook1'),
+    channel_name: 'Studio Nimbus',
+    read: true,
+    created_at: daysAgo(5),
+  },
 ]

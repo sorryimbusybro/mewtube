@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MoreVertical } from 'lucide-react'
 import type { VideoWithChannel } from '@/types'
 import { formatDuration, formatViews, timeAgo } from '@/lib/format'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
-import { useToast } from '@/features/toast/toast-context'
+import { getHiddenVideoIds } from '@/features/videos/prefs'
+import { VideoMenu } from './VideoMenu'
 
 interface UpNextListProps {
   videos: VideoWithChannel[]
@@ -15,7 +16,8 @@ interface UpNextListProps {
 }
 
 export function UpNextItem({ video }: { video: VideoWithChannel }) {
-  const { showToast } = useToast()
+  const [hidden, setHidden] = useState(() => getHiddenVideoIds().includes(video.id))
+  if (hidden) return null
   return (
     <div className="group relative flex gap-2 rounded-xl">
       <Link
@@ -47,14 +49,9 @@ export function UpNextItem({ video }: { video: VideoWithChannel }) {
           </p>
         </div>
       </Link>
-      <button
-        type="button"
-        aria-label={`More actions for ${video.title}`}
-        onClick={() => showToast('More actions arrive with the full library')}
-        className="text-text hover:bg-hover absolute top-2 right-1 hidden size-8 items-center justify-center rounded-full group-hover:inline-flex focus-visible:inline-flex"
-      >
-        <MoreVertical size={18} aria-hidden="true" />
-      </button>
+      <div className="absolute top-2 right-1">
+        <VideoMenu video={video} onHidden={() => setHidden(true)} alwaysVisible />
+      </div>
     </div>
   )
 }

@@ -12,6 +12,9 @@ import { VideoPlayer } from '@/components/video/VideoPlayer'
 import { DescriptionBox } from '@/components/video/DescriptionBox'
 import { UpNextList } from '@/components/video/UpNextList'
 import { CommentsSection } from '@/features/comments/CommentsSection'
+import { PlaylistPicker } from '@/features/playlists/PlaylistPicker'
+import { QueuePanel } from '@/features/queue/QueuePanel'
+import { clearQueue, getQueue, removeFromQueue } from '@/features/videos/prefs'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
 
@@ -91,6 +94,28 @@ export function WatchPage() {
   const [reaction, setReaction] = useState<ReactionValue | null>(null)
   const [subscribed, setSubscribed] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [queueVideos, setQueueVideos] = useState<VideoWithChannel[]>([])
+
+  const refreshQueue = useCallback(async () => {
+    const ids = getQueue()
+    if (ids.length === 0) {
+      setQueueVideos([])
+      return
+    }
+    try {
+      setQueueVideos(await repository.getVideosByIds(ids))
+    } catch {
+      setQueueVideos([])
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshQueue()
+    const onChange = () => void refreshQueue()
+    window.addEventListener('mewtube:queue-changed', onChange)
+    return () => window.removeEventListener('mewtube:queue-changed', onChange)
+  }, [refreshQueue])
 
   // Load the video + recommendations whenever `?v=` changes.
   useEffect(() => {
@@ -109,6 +134,7 @@ export function WatchPage() {
     setReaction(null)
     setSubscribed(false)
     setSaved(false)
+    setPickerOpen(false)
 
     repository
       .getVideo(videoId)
@@ -243,23 +269,29 @@ export function WatchPage() {
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!user) {
-      showToast('Sign in to save videos to Watch later')
+      showToast('Sign in to save videos to a playlist')
       return
     }
     if (!video) return
-    try {
-      const next = await repository.toggleWatchLater(user.id, video.id)
-      setSaved(next)
-      showToast(next ? 'Saved to Watch later' : 'Removed from Watch later')
-    } catch {
-      showToast('Could not update Watch later')
-    }
+    setPickerOpen(true)
   }
 
   const handleDownload = () => {
-    showToast('Downloads are not available yet')
+    showToast('Download is not available yet. Mewtube is a streaming demo.')
+  }
+
+  const handlePlayerEnded = () => {
+    if (!autoplay || !video) return
+    const nextQueued = getQueue().find((id) => id !== video.id)
+    if (nextQueued) {
+      removeFromQueue(nextQueued)
+      navigate(`/watch?v=${encodeURIComponent(nextQueued)}`)
+      return
+    }
+    const nextUp = recommended.find((item) => item.id !== video.id)
+    if (nextUp) navigate(`/watch?v=${encodeURIComponent(nextUp.id)}`)
   }
 
   if (loading) return <WatchSkeleton />
@@ -311,6 +343,7 @@ export function WatchPage() {
             durationHint={video.duration_seconds}
             theater={theater}
             onToggleTheater={() => setTheater((value) => !value)}
+            onEnded={handlePlayerEnded}
           />
 
           <div className="px-3 pt-3 sm:px-0">
@@ -404,7 +437,7 @@ export function WatchPage() {
                   label={saved ? 'Saved' : 'Save'}
                   testId="save-button"
                   pressed={saved}
-                  onClick={() => void handleSave()}
+                  onClick={handleSave}
                   icon={
                     <Bookmark size={20} aria-hidden="true" className={saved ? 'fill-current' : ''} />
                   }
@@ -432,6 +465,18 @@ export function WatchPage() {
             theater ? 'xl:mt-6 xl:px-0' : 'xl:mt-0 xl:w-[402px] xl:shrink-0 xl:px-0'
           }`}
         >
+          <QueuePanel
+            videos={queueVideos.filter((item) => item.id !== video.id)}
+            currentId={video.id}
+            onRemove={(id) => {
+              removeFromQueue(id)
+              window.dispatchEvent(new Event('mewtube:queue-changed'))
+            }}
+            onClear={() => {
+              clearQueue()
+              window.dispatchEvent(new Event('mewtube:queue-changed'))
+            }}
+          />
           <UpNextList
             videos={recommended}
             loading={recLoading}
@@ -441,6 +486,15 @@ export function WatchPage() {
           />
         </aside>
       </div>
+
+      {pickerOpen && user && (
+        <PlaylistPicker
+          open={pickerOpen}
+          video={video}
+          onClose={() => setPickerOpen(false)}
+          onWatchLaterChange={(next) => setSaved(next)}
+        />
+      )}
     </div>
   )
 }

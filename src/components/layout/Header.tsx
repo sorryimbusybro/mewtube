@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Menu, Mic, Moon, Plus, Search, Sun, X } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
@@ -7,6 +7,8 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useTheme } from '@/hooks/useTheme'
 import { AuthMenu } from '@/features/auth/AuthMenu'
 import { buildResultsPath } from '@/features/search'
+import { repository } from '@/lib/data'
+import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/events'
 
 /**
  * Sticky 56px top bar.
@@ -18,8 +20,29 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { theme, toggleTheme } = useTheme()
-  const { isDemo } = useAuth()
+  const { user, isDemo } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
+  const [unread, setUnread] = useState(0)
+
+  const refreshUnread = useCallback(async () => {
+    if (!user) {
+      setUnread(0)
+      return
+    }
+    try {
+      const list = await repository.listNotifications(user.id)
+      setUnread(list.filter((item) => !item.read).length)
+    } catch {
+      setUnread(0)
+    }
+  }, [user])
+
+  useEffect(() => {
+    void refreshUnread()
+    const onChange = () => void refreshUnread()
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, onChange)
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, onChange)
+  }, [refreshUnread, location.pathname])
 
   const urlQuery =
     location.pathname === '/results' ? (new URLSearchParams(location.search).get('search_query') ?? '') : ''
@@ -132,18 +155,21 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
           <span className="hidden lg:inline">Create</span>
         </Link>
         <IconButton
-          label="Notifications (3 unread)"
+          label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
           className="hidden sm:inline-flex"
           data-testid="notifications-button"
-          onClick={() => navigate('/feed/notifications')}
+          onClick={() => navigate('/notifications')}
         >
           <Bell size={24} />
-          <span
-            aria-hidden="true"
-            className="bg-accent absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-medium text-white"
-          >
-            3
-          </span>
+          {unread > 0 && (
+            <span
+              aria-hidden="true"
+              data-testid="notifications-badge"
+              className="bg-accent absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-medium text-white"
+            >
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
         </IconButton>
         <IconButton
           label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

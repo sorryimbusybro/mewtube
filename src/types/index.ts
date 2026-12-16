@@ -15,6 +15,9 @@ export type ReactionValue = 1 | -1
 
 export type PlaylistVisibility = 'public' | 'private' | 'unlisted'
 
+/** Who can see an uploaded video. Missing on seeded rows means 'public'. */
+export type VideoVisibility = 'public' | 'unlisted' | 'private'
+
 /** `custom` = user playlist, `watch_later` / `liked` = system playlists (one per user). */
 export type PlaylistKind = 'custom' | 'watch_later' | 'liked'
 
@@ -60,6 +63,10 @@ export interface Video {
   comments_count: number
   published_at: string
   created_at: string
+  /** Vertical short video. Missing on seeded rows means false. */
+  is_short?: boolean
+  /** Video visibility. Missing on seeded rows means 'public'. */
+  visibility?: VideoVisibility
 }
 
 /** A video joined with its channel. This is what pages render. */
@@ -136,6 +143,44 @@ export interface WatchHistoryItem extends WatchHistoryEntry {
   video: VideoWithChannel
 }
 
+export interface PlaylistSummary extends Playlist {
+  /** Number of videos in the playlist. */
+  item_count: number
+  /** Video ids in the playlist, newest first. Used by the save picker. */
+  video_ids: string[]
+}
+
+export interface PlaylistWithVideos extends Playlist {
+  videos: VideoWithChannel[]
+}
+
+export interface CreatePlaylistInput {
+  title: string
+  description?: string | null
+  visibility?: PlaylistVisibility
+}
+
+export interface UpdatePlaylistInput {
+  title?: string
+  description?: string | null
+  visibility?: PlaylistVisibility
+}
+
+export type NotificationKind = 'upload' | 'comment_like' | 'video_like'
+
+export interface NotificationItem {
+  id: string
+  user_id: string
+  kind: NotificationKind
+  title: string
+  body: string
+  link: string
+  thumbnail_url: string | null
+  channel_name: string | null
+  read: boolean
+  created_at: string
+}
+
 /** The user object the UI works with. Demo users are local, Supabase users are real. */
 export interface AuthUser {
   id: string
@@ -156,6 +201,8 @@ export interface VideoQuery {
   limit?: number
   offset?: number
   excludeVideoId?: string
+  /** Include short videos in normal feeds. Default false. */
+  includeShorts?: boolean
 }
 
 export interface CreateVideoInput {
@@ -167,6 +214,14 @@ export interface CreateVideoInput {
   durationSeconds: number
   categoryId: string
   tags: string[]
+  visibility?: VideoVisibility
+}
+
+export interface UpdateChannelInput {
+  name?: string
+  description?: string | null
+  avatarUrl?: string
+  bannerUrl?: string | null
 }
 
 export interface CreateCommentInput {

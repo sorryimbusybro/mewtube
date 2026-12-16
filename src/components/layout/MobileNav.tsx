@@ -19,7 +19,7 @@ export function MobileNav() {
 
   const tabs: MobileTab[] = [
     { id: 'home', label: 'Home', to: '/', icon: Home, active: pathname === '/' },
-    { id: 'shorts', label: 'Shorts', to: '/shorts', icon: Clapperboard, active: pathname === '/shorts' },
+    { id: 'shorts', label: 'Shorts', to: '/shorts', icon: Clapperboard, active: pathname.startsWith('/shorts') },
     { id: 'create', label: 'Create', to: '/upload', icon: Plus, active: pathname === '/upload', isCreate: true },
     {
       id: 'subscriptions',
@@ -33,7 +33,7 @@ export function MobileNav() {
       label: 'You',
       to: '/feed/you',
       icon: UserRound,
-      active: pathname.startsWith('/feed/you'),
+      active: pathname.startsWith('/feed/you') || pathname === '/you' || pathname.startsWith('/library'),
     },
   ]
 

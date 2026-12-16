@@ -1,13 +1,8 @@
-# History feature (piece 4)
+# History feature
 
-The data layer already records watch history and likes:
+Status: built.
 
-- `repository.recordWatchHistory(userId, videoId, progressSeconds)` is called by the watch page when a signed-in user opens a video.
-- `repository.listWatchHistory(userId, limit)` returns history items with their video.
-- `repository.listLikedVideos(userId)` returns liked videos.
-
-Add here in piece 4:
-
-- `useWatchHistory(userId)` hook
-- History page at `/feed/history` (currently a coming-soon page): resume progress, remove single item, clear all
-- Liked videos page at `/playlist?list=LL`
+- `HistoryPage` (`/history`, `/feed/history`): watched videos, newest first, with remove-one and Clear all.
+- `LibraryPage` (`/library`) links to history, playlists, watch later and liked videos.
+- The You page (`/you`, `/feed/you`) shows History, Playlists, Liked videos, Watch later and Your videos in tabs.
+- Data: `listWatchHistory`, `recordWatchHistory`, `removeWatchHistory`, `clearWatchHistory`.

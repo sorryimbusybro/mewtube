@@ -1,11 +1,13 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, ListPlus, MoreVertical } from 'lucide-react'
+import { Clock, ListPlus } from 'lucide-react'
 import type { VideoWithChannel } from '@/types'
 import { formatDuration, formatViews, timeAgo } from '@/lib/format'
 import { repository } from '@/lib/data'
+import { addToQueue } from '@/features/videos/prefs'
 import { Avatar } from '@/components/ui/Avatar'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { VideoMenu } from './VideoMenu'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
 
@@ -13,6 +15,8 @@ interface VideoCardProps {
   video: VideoWithChannel
   /** Notifies the parent when Watch later state changes (optional). */
   onWatchLaterChange?: (videoId: string, saved: boolean) => void
+  /** Notifies the parent when the user picks "Not interested". */
+  onHidden?: (videoId: string) => void
 }
 
 function QuickAction({
@@ -43,7 +47,7 @@ function QuickAction({
  * badge, views + age. On hover (desktop) it reveals a quick actions stack
  * ("Add to queue", "Save to Watch later") and the overflow menu button.
  */
-export function VideoCard({ video, onWatchLaterChange }: VideoCardProps) {
+export function VideoCard({ video, onWatchLaterChange, onHidden }: VideoCardProps) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [saved, setSaved] = useState(false)
@@ -70,7 +74,8 @@ export function VideoCard({ video, onWatchLaterChange }: VideoCardProps) {
   const handleQueue = (event: MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    showToast('Added to queue')
+    const added = addToQueue(video.id)
+    showToast(added ? 'Added to queue' : 'Already in your queue')
   }
 
   return (
@@ -93,6 +98,11 @@ export function VideoCard({ video, onWatchLaterChange }: VideoCardProps) {
           <span className="pointer-events-none absolute right-1 bottom-1 rounded-[4px] bg-black/80 px-1 py-0.5 text-xs leading-[14px] font-medium text-white tabular-nums md:transition-opacity md:group-hover:opacity-0">
             {formatDuration(video.duration_seconds)}
           </span>
+          {(video.visibility ?? 'public') !== 'public' && (
+            <span className="absolute top-1.5 left-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white capitalize">
+              {video.visibility}
+            </span>
+          )}
         </Link>
 
         {/* Desktop hover quick actions */}
@@ -139,15 +149,16 @@ export function VideoCard({ video, onWatchLaterChange }: VideoCardProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          aria-label={`More actions for ${video.title}`}
-          title="More actions"
-          onClick={() => showToast('More actions arrive with the full library')}
-          className="text-text hover:bg-hover active:bg-active -mt-1 -mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-opacity duration-150 focus-visible:opacity-100 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
-        >
-          <MoreVertical size={20} aria-hidden="true" />
-        </button>
+        <VideoMenu
+          video={video}
+          saved={saved}
+          onSavedChange={(next) => {
+            setSaved(next)
+            onWatchLaterChange?.(video.id, next)
+          }}
+          onHidden={onHidden}
+          triggerClassName="-mt-1 -mr-2 shrink-0"
+        />
       </div>
     </article>
   )

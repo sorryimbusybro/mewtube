@@ -33,6 +33,8 @@ interface VideoPlayerProps {
   durationHint?: number
   theater: boolean
   onToggleTheater: () => void
+  /** Called when the video reaches the end (used for autoplay and the queue). */
+  onEnded?: () => void
 }
 
 interface ControlButtonProps {
@@ -84,6 +86,7 @@ export function VideoPlayer({
   durationHint = 0,
   theater,
   onToggleTheater,
+  onEnded,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -434,6 +437,7 @@ export function VideoPlayer({
           setEnded(true)
           setControlsVisible(true)
           setWaiting(false)
+          onEnded?.()
         }}
         onVolumeChange={(event) => {
           setVolume(event.currentTarget.volume)

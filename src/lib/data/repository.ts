@@ -4,13 +4,24 @@ import type {
   Channel,
   Comment,
   CreateCommentInput,
+  CreatePlaylistInput,
   CreateVideoInput,
+  NotificationItem,
+  Playlist,
+  PlaylistSummary,
+  PlaylistWithVideos,
   ReactionValue,
+  UpdateChannelInput,
+  UpdatePlaylistInput,
   Video,
   VideoQuery,
   VideoWithChannel,
   WatchHistoryItem,
 } from '@/types'
+
+export type CommentSort = 'top' | 'newest'
+
+export type UploadBucket = 'videos' | 'thumbnails'
 
 /**
  * The single data interface every page uses.
@@ -34,11 +45,20 @@ export interface AppRepository {
   /** Same-category videos first, then popular fallbacks. Never includes `videoId`. */
   getRecommendedVideos(videoId: string, limit?: number): Promise<VideoWithChannel[]>
   getChannel(channelId: string): Promise<Channel | null>
+  /** Look up a channel by handle. Accepts `@name` or `name`. */
+  getChannelByHandle(handle: string): Promise<Channel | null>
+  /** Vertical short videos, newest first. */
+  listShorts(limit?: number): Promise<VideoWithChannel[]>
+  updateChannel(channelId: string, input: UpdateChannelInput): Promise<Channel>
 
   /* ---------------------------------- Comments ---------------------------------- */
 
-  listComments(videoId: string): Promise<Comment[]>
+  /** Top-level comments plus replies. Replies have `parent_id` set. */
+  listComments(videoId: string, sort?: CommentSort): Promise<Comment[]>
   addComment(input: CreateCommentInput): Promise<Comment>
+  /** Returns the new state: true when the user now likes the comment. */
+  toggleCommentLike(userId: string, commentId: string): Promise<boolean>
+  getLikedCommentIds(userId: string, commentIds: string[]): Promise<string[]>
 
   /* ------------------------------ User reactions ------------------------------ */
 
@@ -50,6 +70,8 @@ export interface AppRepository {
 
   getSubscribedChannelIds(userId: string): Promise<string[]>
   setSubscription(userId: string, channelId: string, subscribed: boolean): Promise<void>
+  /** Latest public videos from the channels this user follows. */
+  listSubscriptionVideos(userId: string, limit?: number): Promise<VideoWithChannel[]>
 
   /* ------------------------------ Watch later / liked / history ------------------------------ */
 
@@ -59,8 +81,32 @@ export interface AppRepository {
   listLikedVideos(userId: string): Promise<VideoWithChannel[]>
   listWatchHistory(userId: string, limit?: number): Promise<WatchHistoryItem[]>
   recordWatchHistory(userId: string, videoId: string, progressSeconds: number): Promise<void>
+  removeWatchHistoryEntry(userId: string, videoId: string): Promise<void>
+  clearWatchHistory(userId: string): Promise<void>
 
-  /* ---------------------------------- Upload (piece 3) ---------------------------------- */
+  /* --------------------------------- Playlists --------------------------------- */
 
+  /** Custom playlists with item counts and video ids. */
+  listPlaylists(userId: string): Promise<PlaylistSummary[]>
+  /** Custom playlist by id, or the system playlist when id is `WL` or `LL`. */
+  getPlaylist(playlistId: string): Promise<PlaylistWithVideos | null>
+  createPlaylist(userId: string, input: CreatePlaylistInput): Promise<Playlist>
+  updatePlaylist(playlistId: string, input: UpdatePlaylistInput): Promise<Playlist>
+  deletePlaylist(playlistId: string): Promise<void>
+  /** Adds a video to a custom playlist or a system playlist (`WL` / `LL`). */
+  addToPlaylist(playlistId: string, videoId: string): Promise<void>
+  removeFromPlaylist(playlistId: string, videoId: string): Promise<void>
+
+  /* ------------------------------ Notifications ------------------------------ */
+
+  listNotifications(userId: string): Promise<NotificationItem[]>
+  markAllNotificationsRead(userId: string): Promise<void>
+
+  /* --------------------------------- Upload / channel --------------------------------- */
+
+  /** Returns the signed-in user's channel, creating it on first call. */
+  ensureUserChannel(userId: string, displayName: string): Promise<Channel>
+  /** Upload a file to storage and return its public URL. Demo mode returns a local URL. */
+  uploadToBucket(bucket: UploadBucket, userId: string, file: File): Promise<string>
   createVideo(input: CreateVideoInput): Promise<Video>
 }

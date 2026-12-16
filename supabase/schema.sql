@@ -4,7 +4,10 @@
 -- It is safe to run more than once.
 --
 -- Tables: profiles, categories, channels, videos, comments, likes,
---         subscriptions, playlists, playlist_items, watch_history
+--         comment_likes, subscriptions, playlists, playlist_items, watch_history,
+--         notifications
+-- Piece 3 additions are additive: running this file on an older project adds the
+-- new columns, tables, triggers and policies without losing data.
 -- =============================================================================
 
 create extension if not exists pgcrypto;
@@ -126,10 +129,17 @@ create table if not exists public.videos (
   comments_count integer not null default 0 check (comments_count >= 0),
   published_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  visibility text not null default 'public' check (visibility in ('public', 'unlisted', 'private')),
+  is_short boolean not null default false
 );
 
+-- Piece 3 migrations for projects created before these columns existed.
+alter table public.videos add column if not exists visibility text not null default 'public';
+alter table public.videos add column if not exists is_short boolean not null default false;
+
 create index if not exists videos_channel_id_idx on public.videos (channel_id);
+create index if not exists videos_short_published_idx on public.videos (is_short, published_at desc);
 create index if not exists videos_category_published_idx on public.videos (category_id, published_at desc);
 create index if not exists videos_published_at_idx on public.videos (published_at desc);
 create index if not exists videos_views_count_idx on public.videos (views_count desc);
@@ -179,6 +189,36 @@ create table if not exists public.likes (
 );
 
 create index if not exists likes_video_id_idx on public.likes (video_id);
+
+-- -----------------------------------------------------------------------------
+-- comment_likes (one like per user and comment)
+-- -----------------------------------------------------------------------------
+create table if not exists public.comment_likes (
+  comment_id text not null references public.comments (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+
+create index if not exists comment_likes_user_id_idx on public.comment_likes (user_id);
+
+-- -----------------------------------------------------------------------------
+-- notifications (per user inbox)
+-- -----------------------------------------------------------------------------
+create table if not exists public.notifications (
+  id text primary key default ('n' || replace(gen_random_uuid()::text, '-', '')),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null default 'upload' check (kind in ('upload', 'comment_like', 'video_like')),
+  title text not null,
+  body text not null default '',
+  link text not null default '/',
+  thumbnail_url text,
+  channel_name text,
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_created_idx on public.notifications (user_id, created_at desc);
 
 -- -----------------------------------------------------------------------------
 -- subscriptions
@@ -313,6 +353,96 @@ create trigger comments_apply_delta
   after insert or delete on public.comments
   for each row execute function public.apply_comment_delta();
 
+-- comment likes counter on comments
+create or replace function public.apply_comment_like_delta()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.comments set likes_count = likes_count + 1 where id = new.comment_id;
+  elsif tg_op = 'DELETE' then
+    update public.comments set likes_count = greatest(0, likes_count - 1) where id = old.comment_id;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists comment_likes_apply_delta on public.comment_likes;
+create trigger comment_likes_apply_delta
+  after insert or delete on public.comment_likes
+  for each row execute function public.apply_comment_like_delta();
+
+-- notify subscribers when a channel publishes a public video
+create or replace function public.notify_new_video()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  channel_name text;
+begin
+  if new.visibility <> 'public' or new.is_short then
+    return null;
+  end if;
+  select name into channel_name from public.channels where id = new.channel_id;
+  insert into public.notifications (user_id, kind, title, body, link, thumbnail_url, channel_name)
+  select s.subscriber_id,
+         'upload',
+         coalesce(channel_name, 'A channel') || ' posted a new video',
+         new.title,
+         '/watch?v=' || new.id,
+         new.thumbnail_url,
+         channel_name
+  from public.subscriptions s
+  where s.channel_id = new.channel_id;
+  return null;
+end;
+$$;
+
+drop trigger if exists videos_notify_subscribers on public.videos;
+create trigger videos_notify_subscribers
+  after insert on public.videos
+  for each row execute function public.notify_new_video();
+
+-- notify a comment author when someone likes their comment
+create or replace function public.notify_comment_like()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  target_author uuid;
+  target_video text;
+  liker_name text;
+begin
+  select author_id, video_id into target_author, target_video from public.comments where id = new.comment_id;
+  if target_author is null or target_author = new.user_id then
+    return null;
+  end if;
+  select coalesce(nullif(display_name, ''), 'Someone') into liker_name from public.profiles where id = new.user_id;
+  insert into public.notifications (user_id, kind, title, body, link, channel_name)
+  values (
+    target_author,
+    'comment_like',
+    coalesce(liker_name, 'Someone') || ' liked your comment',
+    '',
+    '/watch?v=' || target_video,
+    null
+  );
+  return null;
+end;
+$$;
+
+drop trigger if exists comment_likes_notify_author on public.comment_likes;
+create trigger comment_likes_notify_author
+  after insert on public.comment_likes
+  for each row execute function public.notify_comment_like();
+
 -- subscribers counter on channels
 create or replace function public.apply_subscription_delta()
 returns trigger
@@ -350,6 +480,8 @@ alter table public.subscriptions enable row level security;
 alter table public.playlists enable row level security;
 alter table public.playlist_items enable row level security;
 alter table public.watch_history enable row level security;
+alter table public.comment_likes enable row level security;
+alter table public.notifications enable row level security;
 
 -- profiles
 drop policy if exists "Profiles are public" on public.profiles;
@@ -389,7 +521,13 @@ create policy "Owners delete their channel" on public.channels
 -- videos
 drop policy if exists "Videos are public" on public.videos;
 create policy "Videos are public" on public.videos
-  for select using (true);
+  for select using (
+    visibility in ('public', 'unlisted')
+    or exists (
+      select 1 from public.channels c
+      where c.id = channel_id and c.owner_id = auth.uid()
+    )
+  );
 
 drop policy if exists "Channel owners publish videos" on public.videos;
 create policy "Channel owners publish videos" on public.videos
@@ -558,6 +696,28 @@ drop policy if exists "Users delete their own history" on public.watch_history;
 create policy "Users delete their own history" on public.watch_history
   for delete to authenticated using (auth.uid() = user_id);
 
+-- comment_likes (private to the owner; counts live on comments.likes_count)
+drop policy if exists "Users read their own comment likes" on public.comment_likes;
+create policy "Users read their own comment likes" on public.comment_likes
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Users add their own comment likes" on public.comment_likes;
+create policy "Users add their own comment likes" on public.comment_likes
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "Users delete their own comment likes" on public.comment_likes;
+create policy "Users delete their own comment likes" on public.comment_likes
+  for delete to authenticated using (auth.uid() = user_id);
+
+-- notifications (private to the owner; created by triggers)
+drop policy if exists "Users read their own notifications" on public.notifications;
+create policy "Users read their own notifications" on public.notifications
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Users update their own notifications" on public.notifications;
+create policy "Users update their own notifications" on public.notifications
+  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- -----------------------------------------------------------------------------
 -- Table privileges (Supabase sets these by default; kept explicit for clarity).
 -- Row Level Security above is what actually limits access.
@@ -569,3 +729,5 @@ grant insert, update on public.profiles to authenticated;
 grant insert, update, delete on public.channels, public.videos, public.comments to authenticated;
 grant select, insert, update, delete on public.likes, public.subscriptions, public.playlists,
   public.playlist_items, public.watch_history to authenticated;
+grant select, insert, delete on public.comment_likes to authenticated;
+grant select, update on public.notifications to authenticated;

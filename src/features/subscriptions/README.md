@@ -1,13 +1,8 @@
-# Subscriptions feature (piece 4)
+# Subscriptions feature
 
-The data layer already supports subscriptions:
+Status: built.
 
-- `repository.getSubscribedChannelIds(userId)`
-- `repository.setSubscription(userId, channelId, subscribed)`
-- Table: `subscriptions` (counter trigger keeps `channels.subscribers_count` in sync)
-
-Add here in piece 4:
-
-- `useSubscriptions(userId)` hook (subscribed channel list, feed query)
-- Subscriptions feed page at `/feed/subscriptions` (currently a coming-soon page)
-- Notification bell dropdown at `/feed/notifications` (currently a coming-soon page)
+- `SubscriptionsPage` (`/feed/subscriptions`): latest videos from subscribed channels (one row per subscribed channel, then newest first), channel chips to filter, and an empty state when nothing is subscribed.
+- Subscribe/unsubscribe is on the watch page and channel pages.
+- Notifications about new uploads from subscribed channels appear on `/notifications` (demo templates from `DEMO_NOTIFICATIONS`; Supabase trigger `notify_new_video`).
+- Data: `getSubscribedChannelIds`, `setSubscription`, `listSubscriptionVideos`.

@@ -6,20 +6,55 @@ A polished, YouTube-style video app for everyday users. Mewtube matches YouTube'
 - **No backend server of our own.** Auth and data use the Supabase JS client when configured.
 - **Runs fully in demo mode** with no env vars at all, using bundled data and localStorage.
 
-> This is piece 1 of a multi-step build. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what comes next.
+Mewtube now includes the foundation plus the channel, upload, library, notifications and Shorts features. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what comes next.
 
-## Features (piece 1)
+## Routes
+
+| Route | Page |
+| --- | --- |
+| `/` | Home feed with category chips |
+| `/results?search_query=...` | Search results |
+| `/watch?v=ID` | Watch page: player, actions, queue, comments, Up next |
+| `/shorts`, `/shorts/:id` | Vertical full-screen Shorts player |
+| `/@handle`, `/channel/:id` | Channel page (Home, Videos, Shorts, About) |
+| `/upload` | Upload page: file or URL, title, description, thumbnail, category, visibility |
+| `/history`, `/feed/history` | Watch history with remove one / clear all |
+| `/library` | Library shortcuts and recent history |
+| `/playlists`, `/feed/playlists` | Playlists: Watch later, Liked videos, custom playlists |
+| `/playlist?list=ID`, `/playlist/:id` | Playlist detail (`WL`, `LL` or custom id) |
+| `/feed/subscriptions` | Subscription feed with channel chips |
+| `/you`, `/feed/you` | You page: History, Playlists, Liked, Watch later, Your videos |
+| `/notifications`, `/feed/notifications` | Notifications with unread state and mark all as read |
+| `/feed/trending`, `/feed/music`, ... | Category feeds |
+
+## Features
 
 - **App shell:** sticky 56px header, 240px sidebar that collapses to a 72px icon rail, mobile bottom navigation, slide-over drawer, horizontally scrolling category chips.
-- **Home feed:** 14 category chips, responsive 1/2/3/4-column video grid, skeleton loading, empty and error states.
-- **Video cards:** 16:9 thumbnail with duration badge, 36px avatar, 2-line title, channel + verified badge, views and age, hover overflow menu, and desktop hover quick actions ("Add to queue", "Save to Watch later").
-- **Search:** header search pill with clear button and mic, `Enter` goes to `/results?search_query=...`; results page with a mobile search bar, result count and empty state.
-- **Watch page:** custom HTML5 player (play/pause, seek with hover time and buffering bar, volume/mute, playback speed, captions placeholder, theater mode, fullscreen, keyboard shortcuts), title, like/dislike, share, save, download, channel row with subscribe, expandable description, comments (read + add), "Up next" with autoplay toggle and compact items.
+- **Home feed:** 14 category chips, responsive 1/2/3/4-column video grid, skeleton loading, empty and error states. Shorts are kept out of the normal grid.
+- **Video cards:** thumbnail with duration badge, 36px avatar, title, channel + verified badge, views and age, hover quick actions (Add to queue, Save to Watch later) and an overflow menu (Save to Watch later, Add to queue, Share, Not interested, Report). "Not interested" hides the video in this browser.
+- **Search:** header search pill, `/results?search_query=...`, mobile search bar, result count and empty state. Uploaded videos are searchable.
+- **Watch page:** custom HTML5 player (play/pause, seek, volume, playback speed, captions placeholder, theater, fullscreen, keyboard shortcuts), like/dislike, share, Save (opens a playlist picker), Download (clear "not available yet" message), channel row with subscribe, description, comments, and Up next. A queue panel shows queued videos; when a video ends with autoplay on, the next queued video plays, otherwise the next recommendation.
+- **Comments:** sort by Top or Newest, add comments, like/unlike comments, and one level of replies.
+- **Channel pages:** banner, avatar, name, verified badge, handle, subscriber count, Subscribe button, tabs Home (featured video + latest uploads), Videos, Shorts (when present) and About. Works with `/@handle` and `/channel/:id`.
+- **Upload:** file picker or pasted URL, title, description, thumbnail (file or URL), category, visibility (Public/Unlisted/Private), tags. New videos appear on Home, in search and on your channel page. In Supabase mode files go to the `videos` and `thumbnails` buckets; in demo mode files use a temporary blob URL and thumbnails are saved as compressed data URLs in localStorage.
+- **History, Library and Playlists:** `/history` lists watched videos with remove-one and clear-all. `/library` links to history and playlists. `/playlists` lists Watch later, Liked videos and custom playlists (create, rename, delete). `/playlist?list=...` shows the items and removes them. Save on the watch page opens a picker that toggles Watch later and custom playlists and can create a new playlist.
+- **Subscriptions feed:** `/feed/subscriptions` shows latest videos from subscribed channels with channel chips and an empty state.
+- **You page:** `/feed/you` shows the avatar, handle and tabs for History, Playlists, Liked videos, Watch later and Your videos.
+- **Notifications:** `/notifications` lists new uploads from subscribed channels plus likes on comments and videos (demo data), an unread badge in the header that updates, and Mark all as read.
+- **Shorts:** `/shorts` and `/shorts/:id` play five vertical demo Shorts with scroll-snap, up/down arrows, title, channel, like/dislike, comment link and share.
 - **Accounts:** "Sign in" popover with one-click **Demo sign in** and an email form. In Supabase mode it performs real email/password sign in and sign up.
 - **Themes:** dark (default) and light, toggled in the header, stored in localStorage.
-- **Data layer:** one `AppRepository` interface with a demo implementation and a Supabase implementation. Likes, subscriptions, watch later, comments and watch history already work in both.
+- **Data layer:** one `AppRepository` interface with a demo implementation and a Supabase implementation. Likes, subscriptions, playlists, notifications, comments, history and uploads work in both.
 - **Supabase SQL:** schema, RLS, triggers, storage buckets and seed data in `supabase/`.
 - **PWA basics:** `public/manifest.webmanifest` and `public/favicon.svg` with the name and theme color "Mewtube".
+
+## Demo limits
+
+- Uploaded video files use a temporary blob URL in demo mode. They play in the current tab only and stop working after a page reload. Pasted URLs are stored as text and keep working.
+- Thumbnails chosen in demo mode are resized and saved as JPEG data URLs in localStorage.
+- Download shows a message because Mewtube does not offer file downloads.
+- Captions and video quality are placeholders. Comment replies are one level deep only.
+- Shorts use the existing public sample clips. There is no separate Shorts creation flow.
 
 ## Screenshots
 
@@ -55,7 +90,7 @@ Requirements: Node 20.19+ or 22.12+ (Vite 7). Tested with Node 24.
 
 Demo mode is automatic when `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is missing or invalid. A small "demo" superscript appears next to the logo, and the sign-in popover says "Demo mode".
 
-- The catalog (29 videos, 10 channels, 14 categories, 16 comments) comes from `src/data/demo.ts`.
+- The catalog (29 videos + 5 Shorts, 10 channels, 14 categories, 16 comments) comes from `src/data/demo.ts`.
 - Click **Sign in → Demo sign in** to sign in as **Demo Viewer**. Any email and password also work in demo mode.
 - User-created state is stored in `localStorage` under the `mewtube:` prefix:
 
@@ -68,9 +103,15 @@ Demo mode is automatic when `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is m
 | `mewtube:demo:subscriptions:<userId>` | Subscribed channel ids |
 | `mewtube:demo:watchLater:<userId>` | Watch later video ids |
 | `mewtube:demo:history:<userId>` | Watch history entries |
-| `mewtube:demo:videos` | Videos created through `createVideo` (piece 3) |
+| `mewtube:demo:videos` | Videos created through `createVideo` |
+| `mewtube:demo:userChannels` | Channel rows created for uploaders |
+| `mewtube:demo:playlists`, `mewtube:demo:playlistItems:<id>` | Custom playlists and their items |
+| `mewtube:demo:commentLikes:<userId>`, `mewtube:demo:commentDeltas` | Comment likes and count changes |
+| `mewtube:demo:notifications:<userId>` | Notifications and read state |
 | `mewtube:theme` | `dark` or `light` |
 | `mewtube:ui:sidebar-collapsed`, `mewtube:ui:autoplay` | UI preferences |
+| `mewtube:ui:queue` | Player queue (video ids) |
+| `mewtube:ui:hidden` | Videos marked "Not interested" |
 
 To reset demo state, run `clearDemoState()` from `@/lib/data` in the browser console, or clear site data.
 
@@ -102,20 +143,24 @@ mewtube/
 │  ├─ components/
 │  │  ├─ layout/              AppShell, Header, Sidebar, MobileNav, MobileDrawer, navItems
 │  │  ├─ ui/                  Avatar, EmptyState, IconButton, Logo, VerifiedBadge
-│  │  └─ video/               VideoCard, VideoGrid, VideoCardSkeleton, CategoryChips,
+│  │  └─ video/               VideoCard, VideoMenu, VideoGrid, VideoCardSkeleton, CategoryChips,
 │  │                          VideoPlayer, UpNextList, DescriptionBox
 │  ├─ features/
 │  │  ├─ auth/                AuthProvider, auth-context, AuthMenu
-│  │  ├─ comments/            CommentsSection
-│  │  ├─ videos/              useVideos data hook
+│  │  ├─ comments/            CommentsSection (sort, likes, replies)
+│  │  ├─ videos/              useVideos data hook, prefs (queue, hidden videos)
 │  │  ├─ search/              buildResultsPath, useVideoSearch
-│  │  ├─ playlists/           README (piece 4 plan)
-│  │  ├─ subscriptions/       README (piece 4 plan)
-│  │  ├─ history/             README (piece 4 plan)
-│  │  ├─ upload/              README (piece 3 plan)
+│  │  ├─ playlists/           PlaylistPicker dialog
+│  │  ├─ queue/               QueuePanel
+│  │  ├─ notifications/       events (header badge refresh)
+│  │  ├─ subscriptions/       README
+│  │  ├─ history/             README
+│  │  ├─ upload/              README
 │  │  └─ toast/               ToastProvider, toast-context
-│  ├─ pages/                  HomePage, ResultsPage, WatchPage, FeedPage,
-│  │                          ComingSoonPage, NotFoundPage
+│  ├─ pages/                  HomePage, ResultsPage, WatchPage, FeedPage, ChannelPage,
+│  │                          UploadPage, HistoryPage, LibraryPage, PlaylistsPage,
+│  │                          PlaylistDetailPage, SubscriptionsPage, YouPage,
+│  │                          NotificationsPage, ShortsPage, ComingSoonPage, NotFoundPage
 │  ├─ hooks/                  useTheme, useMediaQuery, useClickOutside
 │  ├─ lib/
 │  │  ├─ config.ts            app config + demo/supabase detection
@@ -138,9 +183,9 @@ mewtube/
 | Piece | Scope |
 | --- | --- |
 | 1 (done) | Foundation: scaffold, design system, app shell, home feed, search results, watch page + player, demo data, data layer, Supabase SQL, docs |
-| 2 | Auth screens (sign in, sign up, email confirmation, profile menu page) on top of the existing auth context |
-| 3 | Upload flow (storage upload + `createVideo`), comments polish (threads, edit, delete, likes), real like/dislike UI states |
-| 4 | Channel pages, subscriptions feed, library pages (History, Playlists, Watch later, Liked), settings, notifications, PWA offline caching, GitHub push |
+| 2 (pending) | Full auth screens (sign in, sign up, email confirmation, profile edit page) on top of the existing auth context |
+| 3 (done) | Upload flow, comments polish (threads, likes, sort), queue, playlist picker, card overflow menu, Shorts, channel pages, history, library, playlists, subscriptions feed, You page, notifications |
+| 4 (partial) | Remaining: settings page, PWA offline caching, accessibility and performance pass |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details.
 

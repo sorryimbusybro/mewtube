@@ -5,6 +5,11 @@ import { useVideos } from '@/features/videos'
 import { VideoGrid } from '@/components/video/VideoGrid'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ComingSoonPage } from './ComingSoonPage'
+import { HistoryPage } from './HistoryPage'
+import { NotificationsPage } from './NotificationsPage'
+import { PlaylistsPage } from './PlaylistsPage'
+import { SubscriptionsPage } from './SubscriptionsPage'
+import { YouPage } from './YouPage'
 
 function CategoryFeed({ section }: { section: string }) {
   const feed = CATEGORY_FEEDS[section]
@@ -44,11 +49,16 @@ function CategoryFeed({ section }: { section: string }) {
   )
 }
 
-/** /feed/:section - category feeds render real grids; the rest show a coming-soon page. */
+/** /feed/:section — category feeds plus the subscriptions, You, history, playlists and notifications pages. */
 export function FeedPage() {
   const { section = '' } = useParams()
   if (section in CATEGORY_FEEDS) {
     return <CategoryFeed key={section} section={section} />
   }
+  if (section === 'subscriptions') return <SubscriptionsPage />
+  if (section === 'you') return <YouPage />
+  if (section === 'history') return <HistoryPage />
+  if (section === 'playlists') return <PlaylistsPage />
+  if (section === 'notifications') return <NotificationsPage />
   return <ComingSoonPage preset={section} />
 }

@@ -6,6 +6,7 @@ import {
   GraduationCap,
   History,
   Home,
+  Library,
   ListVideo,
   Music2,
   Newspaper,
@@ -47,13 +48,13 @@ export const PRIMARY_NAV: NavItem[] = [
 
 export const YOU_NAV: NavItem[] = [
   { id: 'you', label: 'You', icon: UserRound, to: '/feed/you', path: '/feed/you' },
-  { id: 'history', label: 'History', icon: History, to: '/feed/history', path: '/feed/history' },
+  { id: 'history', label: 'History', icon: History, to: '/history', path: '/history' },
   {
     id: 'playlists',
     label: 'Playlists',
     icon: ListVideo,
-    to: '/feed/playlists',
-    path: '/feed/playlists',
+    to: '/playlists',
+    path: '/playlists',
   },
   {
     id: 'watch-later',
@@ -71,6 +72,7 @@ export const YOU_NAV: NavItem[] = [
     path: '/playlist',
     isActive: (search) => new URLSearchParams(search).get('list') === 'LL',
   },
+  { id: 'library', label: 'Library', icon: Library, to: '/library', path: '/library' },
 ]
 
 export const EXPLORE_NAV: NavItem[] = [

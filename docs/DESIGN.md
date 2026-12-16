@@ -200,6 +200,15 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 ### Toasts (`features/toast/ToastProvider.tsx`)
 Single bottom-center snackbar (`bg-text text-bg`), auto-dismiss after 2.6s, `role="status"`, `data-testid="toast"`. Use `useToast().showToast(message)`.
 
+### Video overflow menu (`components/video/VideoMenu.tsx`)
+36px round trigger (`data-testid="video-menu-button"`) opening a 5-row menu (`data-testid="video-menu"`): Save to Watch later, Add to queue, Share, Not interested, Report (`menu-save-watch-later`, `menu-add-queue`, `menu-share`, `menu-not-interested`, `menu-report`). Closes on outside click, Escape and action.
+
+### Playlist picker (`features/playlists/PlaylistPicker.tsx`)
+Centered dialog (`playlist-picker`) titled "Save video to…" with a Watch later toggle (`picker-watch-later`), one row per custom playlist (`picker-playlist-row`), and a create-new field (`picker-new-playlist-input`, `picker-create-playlist`). The dialog closes on Escape, backdrop click or outside click.
+
+### Queue panel (`features/queue/QueuePanel.tsx`)
+Card below the player (`queue-panel`) listing queued videos (`queue-item`) with remove (`queue-remove`) and Clear queue (`queue-clear`). Hidden when the queue has no other videos.
+
 ### Empty states (`components/ui/EmptyState.tsx`)
 Centered: 80px circular chip with an icon, title (20-24px medium), optional description (14px secondary) and an optional action (usually a 36px pill button).
 

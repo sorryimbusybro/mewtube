@@ -25,6 +25,28 @@ Known limits in piece 1 (on purpose):
 - No service worker; the manifest is basic.
 - Supabase search covers title and description only (demo mode also searches tags and channel names).
 
+## Piece 3/4 library update (done — current build)
+
+Done in this update:
+
+- Channel pages at `/@handle` and `/channel/:id` with banner, avatar, verified badge, subscriber count, Subscribe, and tabs Home / Videos / Shorts / About.
+- Upload page at `/upload` (file or URL, title, description, thumbnail, category, visibility, tags) with demo localStorage storage and Supabase bucket upload, plus `ensureUserChannel`.
+- History at `/history` and `/feed/history` with remove-one and clear-all.
+- Library at `/library`, Playlists at `/playlists`, playlist detail at `/playlist?list=ID` (`WL`, `LL`, custom), save picker on the watch page with create/rename/delete/add/remove.
+- Subscriptions feed at `/feed/subscriptions`, You page at `/feed/you` and `/you`, Notifications at `/notifications` with unread header badge and mark all as read.
+- Shorts at `/shorts` and `/shorts/:id` with five portrait demo clips, scroll snap, arrows, like, comment link and share.
+- Real behaviors: Add to queue with a queue panel and auto-next, card overflow menu (save, queue, share, not interested, report), Download message, comment sort (Top/Newest), comment likes and one level of replies.
+- Repository methods, DemoRepository and SupabaseRepository extended; `schema.sql` adds `videos.visibility`, `videos.is_short`, `comment_likes`, `notifications` and related triggers/policies; `seed.sql` regenerated with 34 videos (29 + 5 Shorts).
+
+Still limited in this build:
+
+- Captions and quality are placeholders; download is not available.
+- Demo uploads with a local file play only in the same tab (blob URL); thumbnails are compressed data URLs in localStorage.
+- Comment replies are one level deep; comment dislikes are not stored.
+- No pagination or infinite scroll; lists are capped.
+- Auth remains the header popover (piece 2 screens not started).
+- Settings page, service worker/PWA offline shell and accessibility/performance pass are still open.
+
 ## Piece 2 — Auth screens
 
 - `/signin` and `/signup` pages (email + password, display name on sign up), styled like the rest of the app.

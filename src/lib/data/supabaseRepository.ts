@@ -4,16 +4,23 @@ import type {
   Channel,
   Comment,
   CreateCommentInput,
+  CreatePlaylistInput,
   CreateVideoInput,
+  NotificationItem,
+  Playlist,
   PlaylistKind,
+  PlaylistSummary,
+  PlaylistWithVideos,
   ReactionValue,
+  UpdateChannelInput,
+  UpdatePlaylistInput,
   Video,
   VideoQuery,
   VideoWithChannel,
   WatchHistoryItem,
 } from '@/types'
 import { getSupabaseClient } from '@/lib/supabase/client'
-import type { AppRepository } from './repository'
+import type { AppRepository, CommentSort, UploadBucket } from './repository'
 
 /**
  * SupabaseRepository: the real backend. It uses the anon key with Row Level
@@ -35,7 +42,13 @@ function one<T>(value: MaybeArray<T>): T | null {
 function mapVideo(row: Video & { channel: MaybeArray<Channel> }): VideoWithChannel {
   const channel = one(row.channel)
   if (!channel) throw new Error(`Video ${row.id} has no channel`)
-  return { ...row, tags: row.tags ?? [], channel }
+  return {
+    ...row,
+    tags: row.tags ?? [],
+    is_short: row.is_short ?? false,
+    visibility: row.visibility ?? 'public',
+    channel,
+  }
 }
 
 /** Comments store a snapshot of the author name and avatar (see supabase/schema.sql). */
@@ -60,6 +73,12 @@ export class SupabaseRepository implements AppRepository {
     return getSupabaseClient()
   }
 
+  private async currentUserId(): Promise<string> {
+    const { data, error } = await this.db.auth.getUser()
+    if (error || !data.user) throw new Error('You need to sign in first')
+    return data.user.id
+  }
+
   /* --------------------------------- catalog --------------------------------- */
 
   async listCategories(): Promise<Category[]> {
@@ -69,9 +88,21 @@ export class SupabaseRepository implements AppRepository {
   }
 
   async listVideos(query: VideoQuery = {}): Promise<VideoWithChannel[]> {
-    const { categoryId, channelId, query: text, sort = 'relevance', limit = 48, offset = 0, excludeVideoId } = query
+    const {
+      categoryId,
+      channelId,
+      query: text,
+      sort = 'relevance',
+      limit = 48,
+      offset = 0,
+      excludeVideoId,
+      includeShorts = false,
+    } = query
+    const includeAll = Boolean((query as VideoQuery & { includeAll?: boolean }).includeAll)
     let request = this.db.from('videos').select(VIDEO_SELECT)
 
+    if (!includeAll) request = request.eq('visibility', 'public')
+    if (!includeShorts) request = request.eq('is_short', false)
     if (categoryId && categoryId !== 'all') request = request.eq('category_id', categoryId)
     if (channelId) request = request.eq('channel_id', channelId)
     if (excludeVideoId) request = request.neq('id', excludeVideoId)
@@ -112,6 +143,8 @@ export class SupabaseRepository implements AppRepository {
       .from('videos')
       .select(VIDEO_SELECT)
       .neq('id', videoId)
+      .eq('visibility', 'public')
+      .eq('is_short', false)
       .order('views_count', { ascending: false })
       .limit(limit * 2)
     if (error) throw error
@@ -128,16 +161,50 @@ export class SupabaseRepository implements AppRepository {
     return (data as Channel | null) ?? null
   }
 
+  async getChannelByHandle(handle: string): Promise<Channel | null> {
+    const clean = handle.trim().replace(/^@/, '')
+    const { data, error } = await this.db
+      .from('channels')
+      .select('*')
+      .in('handle', [clean, `@${clean}`])
+      .limit(1)
+    if (error) throw error
+    return ((data ?? []) as Channel[])[0] ?? null
+  }
+
+  async listShorts(limit = 30): Promise<VideoWithChannel[]> {
+    const { data, error } = await this.db
+      .from('videos')
+      .select(VIDEO_SELECT)
+      .eq('is_short', true)
+      .eq('visibility', 'public')
+      .order('published_at', { ascending: false })
+      .limit(limit)
+    if (error) throw error
+    return ((data ?? []) as Array<Video & { channel: MaybeArray<Channel> }>).map(mapVideo)
+  }
+
+  async updateChannel(channelId: string, input: UpdateChannelInput): Promise<Channel> {
+    const patch: Record<string, unknown> = {}
+    if (input.name !== undefined) patch.name = input.name
+    if (input.description !== undefined) patch.description = input.description
+    if (input.avatarUrl !== undefined) patch.avatar_url = input.avatarUrl
+    if (input.bannerUrl !== undefined) patch.banner_url = input.bannerUrl
+    const { data, error } = await this.db.from('channels').update(patch).eq('id', channelId).select('*').single()
+    if (error) throw error
+    return data as Channel
+  }
+
   /* --------------------------------- comments --------------------------------- */
 
-  async listComments(videoId: string): Promise<Comment[]> {
-    const { data, error } = await this.db
-      .from('comments')
-      .select('*')
-      .eq('video_id', videoId)
-      .order('created_at', { ascending: false })
+  async listComments(videoId: string, sort: CommentSort = 'top'): Promise<Comment[]> {
+    const { data, error } = await this.db.from('comments').select('*').eq('video_id', videoId)
     if (error) throw error
-    return ((data ?? []) as Comment[]).map(mapComment)
+    const list = ((data ?? []) as Comment[]).map(mapComment)
+    return list.sort((a, b) => {
+      if (sort === 'top' && b.likes_count !== a.likes_count) return b.likes_count - a.likes_count
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })
   }
 
   async addComment(input: CreateCommentInput): Promise<Comment> {
@@ -155,6 +222,39 @@ export class SupabaseRepository implements AppRepository {
       .single()
     if (error) throw error
     return mapComment(data as Comment)
+  }
+
+  async toggleCommentLike(userId: string, commentId: string): Promise<boolean> {
+    const existing = await this.db
+      .from('comment_likes')
+      .select('comment_id')
+      .eq('user_id', userId)
+      .eq('comment_id', commentId)
+      .maybeSingle()
+    if (existing.error) throw existing.error
+    if (existing.data) {
+      const { error } = await this.db
+        .from('comment_likes')
+        .delete()
+        .eq('user_id', userId)
+        .eq('comment_id', commentId)
+      if (error) throw error
+      return false
+    }
+    const { error } = await this.db.from('comment_likes').insert({ user_id: userId, comment_id: commentId })
+    if (error) throw error
+    return true
+  }
+
+  async getLikedCommentIds(userId: string, commentIds: string[]): Promise<string[]> {
+    if (commentIds.length === 0) return []
+    const { data, error } = await this.db
+      .from('comment_likes')
+      .select('comment_id')
+      .eq('user_id', userId)
+      .in('comment_id', commentIds)
+    if (error) throw error
+    return ((data ?? []) as Array<{ comment_id: string }>).map((row) => row.comment_id)
   }
 
   /* --------------------------------- reactions --------------------------------- */
@@ -204,6 +304,21 @@ export class SupabaseRepository implements AppRepository {
       .eq('subscriber_id', userId)
       .eq('channel_id', channelId)
     if (error) throw error
+  }
+
+  async listSubscriptionVideos(userId: string, limit = 48): Promise<VideoWithChannel[]> {
+    const channelIds = await this.getSubscribedChannelIds(userId)
+    if (channelIds.length === 0) return []
+    const { data, error } = await this.db
+      .from('videos')
+      .select(VIDEO_SELECT)
+      .in('channel_id', channelIds)
+      .eq('visibility', 'public')
+      .eq('is_short', false)
+      .order('published_at', { ascending: false })
+      .limit(limit)
+    if (error) throw error
+    return ((data ?? []) as Array<Video & { channel: MaybeArray<Channel> }>).map(mapVideo)
   }
 
   /* --------------------------- watch later / liked / history --------------------------- */
@@ -325,7 +440,243 @@ export class SupabaseRepository implements AppRepository {
     if (error) throw error
   }
 
+  async removeWatchHistoryEntry(userId: string, videoId: string): Promise<void> {
+    const { error } = await this.db
+      .from('watch_history')
+      .delete()
+      .eq('user_id', userId)
+      .eq('video_id', videoId)
+    if (error) throw error
+  }
+
+  async clearWatchHistory(userId: string): Promise<void> {
+    const { error } = await this.db.from('watch_history').delete().eq('user_id', userId)
+    if (error) throw error
+  }
+
+  /* --------------------------------- playlists --------------------------------- */
+
+  async listPlaylists(userId: string): Promise<PlaylistSummary[]> {
+    const { data, error } = await this.db
+      .from('playlists')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('kind', 'custom')
+      .order('updated_at', { ascending: false })
+    if (error) throw error
+    const playlists = (data ?? []) as Playlist[]
+    if (playlists.length === 0) return []
+    const { data: items, error: itemsError } = await this.db
+      .from('playlist_items')
+      .select('playlist_id, video_id, position')
+      .in(
+        'playlist_id',
+        playlists.map((p) => p.id),
+      )
+      .order('position', { ascending: false })
+    if (itemsError) throw itemsError
+    const byPlaylist = new Map<string, string[]>()
+    for (const row of (items ?? []) as Array<{ playlist_id: string; video_id: string }>) {
+      const list = byPlaylist.get(row.playlist_id) ?? []
+      list.push(row.video_id)
+      byPlaylist.set(row.playlist_id, list)
+    }
+    return playlists.map((p) => {
+      const ids = byPlaylist.get(p.id) ?? []
+      return { ...p, item_count: ids.length, video_ids: ids }
+    })
+  }
+
+  async getPlaylist(playlistId: string): Promise<PlaylistWithVideos | null> {
+    if (playlistId === 'WL' || playlistId === 'LL') {
+      const userId = await this.currentUserId()
+      const kind: PlaylistKind = playlistId === 'WL' ? 'watch_later' : 'liked'
+      const { data, error } = await this.db
+        .from('playlists')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('kind', kind)
+        .maybeSingle()
+      if (error) throw error
+      const videos =
+        playlistId === 'WL' ? await this.listWatchLater(userId) : await this.listLikedVideos(userId)
+      const now = new Date().toISOString()
+      const playlist: PlaylistWithVideos =
+        (data as Playlist | null) !== null
+          ? { ...(data as Playlist), videos }
+          : {
+              id: playlistId,
+              user_id: userId,
+              title: playlistId === 'WL' ? 'Watch later' : 'Liked videos',
+              description: null,
+              visibility: 'private',
+              kind,
+              created_at: now,
+              updated_at: now,
+              videos,
+            }
+      return playlist
+    }
+    const { data, error } = await this.db.from('playlists').select('*').eq('id', playlistId).maybeSingle()
+    if (error) throw error
+    if (!data) return null
+    const { data: items, error: itemsError } = await this.db
+      .from('playlist_items')
+      .select('video:videos(*, channel:channels(*))')
+      .eq('playlist_id', playlistId)
+      .order('position', { ascending: false })
+    if (itemsError) throw itemsError
+    const videos = ((items ?? []) as Array<{ video: MaybeArray<Video & { channel: MaybeArray<Channel> }> }>)
+      .map((row) => one(row.video))
+      .filter((v): v is Video & { channel: MaybeArray<Channel> } => Boolean(v))
+      .map(mapVideo)
+    return { ...(data as Playlist), videos }
+  }
+
+  async createPlaylist(userId: string, input: CreatePlaylistInput): Promise<Playlist> {
+    const { data, error } = await this.db
+      .from('playlists')
+      .insert({
+        user_id: userId,
+        title: input.title.trim().slice(0, 100),
+        description: input.description?.trim() || null,
+        visibility: input.visibility ?? 'private',
+        kind: 'custom',
+      })
+      .select('*')
+      .single()
+    if (error) throw error
+    return data as Playlist
+  }
+
+  async updatePlaylist(playlistId: string, input: UpdatePlaylistInput): Promise<Playlist> {
+    const patch: Record<string, unknown> = {}
+    if (input.title !== undefined) patch.title = input.title.trim().slice(0, 100)
+    if (input.description !== undefined) patch.description = input.description
+    if (input.visibility !== undefined) patch.visibility = input.visibility
+    const { data, error } = await this.db.from('playlists').update(patch).eq('id', playlistId).select('*').single()
+    if (error) throw error
+    return data as Playlist
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    const { error } = await this.db.from('playlists').delete().eq('id', playlistId)
+    if (error) throw error
+  }
+
+  async addToPlaylist(playlistId: string, videoId: string): Promise<void> {
+    if (playlistId === 'WL') {
+      const userId = await this.currentUserId()
+      const playlist = await this.getSystemPlaylist(userId, 'watch_later', 'Watch later')
+      await this.insertPlaylistItem(playlist, videoId)
+      return
+    }
+    if (playlistId === 'LL') {
+      const userId = await this.currentUserId()
+      await this.setVideoReaction(userId, videoId, 1)
+      return
+    }
+    await this.insertPlaylistItem(playlistId, videoId)
+  }
+
+  private async insertPlaylistItem(playlistId: string, videoId: string): Promise<void> {
+    const existing = await this.db
+      .from('playlist_items')
+      .select('id')
+      .eq('playlist_id', playlistId)
+      .eq('video_id', videoId)
+      .maybeSingle()
+    if (existing.error) throw existing.error
+    if (existing.data) return
+    const last = await this.db
+      .from('playlist_items')
+      .select('position')
+      .eq('playlist_id', playlistId)
+      .order('position', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (last.error) throw last.error
+    const position = ((last.data as { position: number } | null)?.position ?? 0) + 1
+    const { error } = await this.db
+      .from('playlist_items')
+      .insert({ playlist_id: playlistId, video_id: videoId, position })
+    if (error) throw error
+  }
+
+  async removeFromPlaylist(playlistId: string, videoId: string): Promise<void> {
+    if (playlistId === 'WL') {
+      const userId = await this.currentUserId()
+      const playlist = await this.getSystemPlaylist(userId, 'watch_later', 'Watch later')
+      const { error } = await this.db
+        .from('playlist_items')
+        .delete()
+        .eq('playlist_id', playlist)
+        .eq('video_id', videoId)
+      if (error) throw error
+      return
+    }
+    if (playlistId === 'LL') {
+      const userId = await this.currentUserId()
+      await this.setVideoReaction(userId, videoId, null)
+      return
+    }
+    const { error } = await this.db
+      .from('playlist_items')
+      .delete()
+      .eq('playlist_id', playlistId)
+      .eq('video_id', videoId)
+    if (error) throw error
+  }
+
+  /* ------------------------------ notifications ------------------------------ */
+
+  async listNotifications(userId: string): Promise<NotificationItem[]> {
+    const { data, error } = await this.db
+      .from('notifications')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as NotificationItem[]
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    const { error } = await this.db.from('notifications').update({ read: true }).eq('user_id', userId)
+    if (error) throw error
+  }
+
   /* --------------------------------- upload --------------------------------- */
+
+  async ensureUserChannel(userId: string, displayName: string): Promise<Channel> {
+    const existing = await this.db.from('channels').select('*').eq('owner_id', userId).limit(1)
+    if (existing.error) throw existing.error
+    const found = ((existing.data ?? []) as Channel[])[0]
+    if (found) return found
+    const slug = userId.replace(/-/g, '').slice(0, 10)
+    const { data, error } = await this.db
+      .from('channels')
+      .insert({
+        owner_id: userId,
+        handle: `@user_${slug}`,
+        name: (displayName.trim() || 'Your channel').slice(0, 80),
+        avatar_url: `https://picsum.photos/seed/mewtube-avatar-${encodeURIComponent(userId)}/128/128`,
+        banner_url: `https://picsum.photos/seed/mewtube-banner-${encodeURIComponent(userId)}/1600/300`,
+        description: null,
+      })
+      .select('*')
+      .single()
+    if (error) throw error
+    return data as Channel
+  }
+
+  async uploadToBucket(bucket: UploadBucket, userId: string, file: File): Promise<string> {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-60)
+    const path = `${userId}/${Date.now()}-${safeName}`
+    const { error } = await this.db.storage.from(bucket).upload(path, file, { upsert: false })
+    if (error) throw error
+    const { data } = this.db.storage.from(bucket).getPublicUrl(path)
+    return data.publicUrl
+  }
 
   async createVideo(input: CreateVideoInput): Promise<Video> {
     const now = new Date().toISOString()
@@ -340,6 +691,7 @@ export class SupabaseRepository implements AppRepository {
         duration_seconds: Math.max(0, Math.round(input.durationSeconds)),
         category_id: input.categoryId,
         tags: input.tags,
+        visibility: input.visibility ?? 'public',
         published_at: now,
       })
       .select('*')

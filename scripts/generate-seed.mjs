@@ -55,12 +55,12 @@ lines.push(
 lines.push('')
 lines.push('-- Videos')
 lines.push(
-  'insert into public.videos (id, channel_id, title, description, thumbnail_url, video_url, duration_seconds, category_id, tags, views_count, likes_count, dislikes_count, comments_count, published_at, created_at) values',
+  'insert into public.videos (id, channel_id, title, description, thumbnail_url, video_url, duration_seconds, category_id, tags, views_count, likes_count, dislikes_count, comments_count, published_at, created_at, visibility, is_short) values',
 )
 lines.push(
   demo.DEMO_VIDEOS.map(
     (v) =>
-      `  (${q(v.id)}, ${q(v.channel_id)}, ${q(v.title)}, ${q(v.description)}, ${q(v.thumbnail_url)}, ${q(v.video_url)}, ${v.duration_seconds}, ${q(v.category_id)}, ${arr(v.tags)}, ${v.views_count}, ${v.likes_count}, ${v.dislikes_count}, ${v.comments_count}, ${daysAgoSql(v.published_at)}, ${daysAgoSql(v.published_at)})`,
+      `  (${q(v.id)}, ${q(v.channel_id)}, ${q(v.title)}, ${q(v.description)}, ${q(v.thumbnail_url)}, ${q(v.video_url)}, ${v.duration_seconds}, ${q(v.category_id)}, ${arr(v.tags)}, ${v.views_count}, ${v.likes_count}, ${v.dislikes_count}, ${v.comments_count}, ${daysAgoSql(v.published_at)}, ${daysAgoSql(v.published_at)}, ${q(v.visibility ?? 'public')}, ${v.is_short ? 'true' : 'false'})`,
   ).join(',\n') + '\non conflict (id) do nothing;',
 )
 lines.push('')

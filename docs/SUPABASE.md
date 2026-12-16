@@ -22,11 +22,30 @@ With the Supabase CLI you can also run them from the terminal, for example `supa
 
 What gets created:
 
-- Tables: `profiles`, `categories`, `channels`, `videos`, `comments`, `likes`, `subscriptions`, `playlists`, `playlist_items`, `watch_history`.
+- Tables: `profiles`, `categories`, `channels`, `videos`, `comments`, `likes`, `comment_likes`, `subscriptions`, `playlists`, `playlist_items`, `watch_history`, `notifications`.
 - A trigger on `auth.users` that creates a `profiles` row for every new user.
 - Triggers that keep `likes_count`, `dislikes_count`, `comments_count` and `subscribers_count` in sync.
 - RLS: public read for profiles, categories, channels, videos and comments; owner-only writes; private likes, subscriptions and watch history.
 - Buckets: `avatars` (public, 2 MB, images), `thumbnails` (public, 5 MB, images), `videos` (public, 500 MB, MP4/WebM/MOV). Signed-in users can write only into `{their-user-id}/...`.
+
+## 2b. Migrating from piece 1
+
+If you already ran `schema.sql` before this version, run the updated `supabase/schema.sql` again. The new statements are additive:
+
+- `videos.visibility` (`public` / `unlisted` / `private`, default `public`) and `videos.is_short` (default `false`), added with `alter table ... add column if not exists`.
+- The `videos` select policy now hides `private` videos from other users; `unlisted` stays readable by link.
+- New table `comment_likes` (owner-only RLS) with a trigger that updates `comments.likes_count`.
+- New table `notifications` (owner-only read/update RLS) with triggers that notify subscribers on new public videos and comment authors on comment likes.
+- Grants for `comment_likes` and `notifications`.
+
+Then run `npm run seed:generate` and re-run `supabase/seed.sql` if you want the five demo Shorts (`is_short = true`) in Supabase. `supabase/storage.sql` does not change: uploads use the existing `videos` and `thumbnails` buckets under `{userId}/...`.
+
+New in the schema since the first release:
+
+- `videos.visibility`, `videos.is_short`
+- `comment_likes` table
+- `notifications` table
+- Triggers `videos_notify_subscribers` (on `notify_new_video()`), `comment_likes_notify_author` (on `notify_comment_like()`), `comment_likes_apply_delta` (on `apply_comment_like_delta()`)
 
 ## 3. Get your API credentials
 
