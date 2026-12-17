@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { formatDuration } from '@/lib/format'
 import { useClickOutside } from '@/hooks/useClickOutside'
+import { getDefaultPlaybackRate } from '@/features/settings/prefs'
 
 const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
@@ -106,7 +107,7 @@ export function VideoPlayer({
   const [buffered, setBuffered] = useState(0)
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
-  const [rate, setRate] = useState(1)
+  const [rate, setRate] = useState(() => getDefaultPlaybackRate())
   const [captionsOn, setCaptionsOn] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -380,6 +381,7 @@ export function VideoPlayer({
     totalDuration > 0 ? clamp((buffered / totalDuration) * 100, playedPercent, 100) : 0
   const activeVolume = muted ? 0 : volume
   const showControls = controlsVisible || !playing || showSettings
+  const isLocalBlob = src.startsWith('blob:')
 
   return (
     <div
@@ -516,9 +518,13 @@ export function VideoPlayer({
       {/* Error overlay */}
       {error && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center text-white">
-          <p className="text-base font-medium">This video could not be loaded.</p>
-          <p className="max-w-xs text-xs text-white/70">
-            Check your internet connection, or try another video.
+          <p className="text-base font-medium">
+            {isLocalBlob ? 'This local demo upload is no longer available' : 'This video could not be loaded.'}
+          </p>
+          <p className="max-w-xs text-xs leading-5 text-white/70">
+            {isLocalBlob
+              ? 'The file was stored as a temporary link for the upload tab only. Reloading removed it. Upload the file again, or publish it with a video URL so it keeps working.'
+              : 'Check your internet connection, or try another video.'}
           </p>
           <button
             type="button"

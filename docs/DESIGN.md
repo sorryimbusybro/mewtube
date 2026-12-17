@@ -117,7 +117,9 @@ Numbers (durations, counts, times) use `tabular-nums` so they do not jitter.
 | Description box | `rounded-xl bg-chip p-3 text-sm leading-5` |
 | Comments | 40px avatars, textarea with bottom border, 20px gap between comments |
 | Up next item | 160px (168px sm+) thumbnail, 8px gap, 2-line title |
-| Auth / account popover | 320px wide, `rounded-xl`, `p-4`, 10px below the trigger, right-aligned |
+| Auth page card | max width 460px, `rounded-3xl`, `p-5 sm:p-8`, centered in the content area; inputs 48px tall |
+| Account popover | 300px wide, `rounded-xl`, `p-2`, 10px below the trigger, right-aligned |
+| Settings sections | max width 768px, stacked cards `rounded-2xl` with `p-4 sm:p-6` |
 | Toast | bottom center, 80px above bottom on mobile (clears bottom nav), `rounded-lg bg-text text-bg px-4 py-3 text-sm font-medium` |
 
 ## 5. Responsive behavior
@@ -141,11 +143,11 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 ### Header (`components/layout/Header.tsx`)
 - Left: hamburger (40px, toggles sidebar or opens drawer) + logo.
 - Center: search pill with clear button (only when the query is not empty) and search button; mic button from `lg`. Submitting navigates to `/results?search_query=...`. On `/results` the input mirrors the URL query.
-- Right: Create (links to `/upload`), bell with red `3` badge (links to `/feed/notifications`, placeholder), theme toggle, account button.
-- Account button: "Sign in" outline pill with `text-link` border when signed out; 32px avatar when signed in. Both open `AuthMenu`.
+- Right: Create (links to `/upload`), bell with red unread badge (hidden below `sm`), theme toggle, account button.
+- Account button: "Sign in" outline pill with `text-link` border that links to `/signin` when signed out; 32px avatar that opens the account menu when signed in.
 
 ### Sidebar (`components/layout/Sidebar.tsx`, `navItems.ts`)
-- Sections: primary (Home, Shorts, Subscriptions), "You" (You, History, Playlists, Watch later, Liked videos), "Explore" (Trending, Music, Gaming, News, Sports, Learning). Dividers between sections; footer text links in the expanded desktop view.
+- Sections: primary (Home, Shorts, Subscriptions), "You" (You, History, Playlists, Watch later, Liked videos, Library, Settings), "Explore" (Trending, Music, Gaming, News, Sports, Learning). Dividers between sections; footer text links in the expanded desktop view.
 - Active item: `bg-hover` background plus `aria-current="page"`. Watch later and Liked videos are active when the `list` query is `WL` or `LL`.
 - Collapse state is stored in `mewtube:ui:sidebar-collapsed`.
 
@@ -191,11 +193,19 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 - Comments: "N Comments" heading, "Sort by" button (toast), add-comment input (signed out: "Sign in to add a comment…"), list with avatar, name, age, text and like/dislike/Reply placeholders.
 - Up next: heading + Autoplay switch (persisted in `mewtube:ui:autoplay`), compact items with menu button on hover.
 
-### Auth menu (`features/auth/AuthMenu.tsx`)
-- Signed out, demo mode: heading, "Demo mode · no account needed, data stays in your browser." hint, primary "Demo sign in" button (white pill, dark text), "or continue with email" divider, email + password fields (any values accepted), Sign in / Create account toggle.
-- Signed out, Supabase mode: same form without the demo button; password needs 6+ characters; sign up can ask for a display name and shows "Check your inbox..." when email confirmation is required.
-- Signed in: 40px avatar, name, email, demo mode note, Sign out button.
-- Closes on outside click, Escape, or after a successful action.
+### Auth pages (`pages/SignInPage.tsx`, `pages/SignUpPage.tsx`, `features/auth/AuthCard.tsx`)
+- Centered `rounded-3xl` card with the Mewtube logo, title, subtitle, then the form. Inputs are 48px tall with a blue focus ring; password inputs have a show/hide eye button.
+- `/signin`: demo banner + white "Demo sign in" pill + "or continue with email" divider (demo mode only), Email and Password fields, error box, "Create account" link on the left and blue "Sign in" pill on the right. Signed-in users see a "You're signed in" card with Continue, Settings and Sign out.
+- `/signup`: demo banner, Display name, Email, Password, Confirm password, error box, "Sign in instead" link and blue "Create account" pill. In Supabase mode, a submitted sign-up that needs email confirmation shows a "Check your email" panel with a resend button. In demo mode a secondary "Just looking? Demo sign in" button is shown.
+- Both pages accept `?next=/path` (relative app paths only) and return there after success.
+
+### Account menu (`features/auth/AuthMenu.tsx`)
+- Signed out: a link to `/signin` (no popover).
+- Signed in: avatar button (32px) opens a 300px menu with a 40px avatar, name, email, "Your page", "Settings", a demo-mode note in demo mode, and "Sign out". Closes on outside click, Escape, or after choosing an item.
+
+### Settings page (`pages/SettingsPage.tsx`)
+- Stacked cards: Account (avatar, name, email, display name + avatar URL inputs with Save profile, Sign out, link to Your page; signed-out state shows Sign in / Create account), Appearance (Dark/Light radio cards), Playback (autoplay switch, default speed select), Notifications (three switches), Supabase connection (status pill, data mode, project host, sign-in method, env var state, setup steps in demo mode), and Demo data (Reset demo data with a confirm dialog).
+- Toggles are 44x24px pills with `role="switch"`; active theme card uses a blue border and check mark. Changes save immediately and show a toast where useful.
 
 ### Toasts (`features/toast/ToastProvider.tsx`)
 Single bottom-center snackbar (`bg-text text-bg`), auto-dismiss after 2.6s, `role="status"`, `data-testid="toast"`. Use `useToast().showToast(message)`.
@@ -234,8 +244,10 @@ Centered: 80px circular chip with an icon, title (20-24px medium), optional desc
 | --- | --- |
 | `header`, `logo`, `demo-mode-badge`, `menu-button`, `theme-toggle` | Header |
 | `search-input`, `search-button`, `search-clear-button`, `mobile-search-button` | Search in header |
-| `create-button`, `notifications-button`, `sign-in-button`, `account-menu-button`, `auth-menu`, `demo-sign-in-button`, `auth-email-input`, `auth-password-input`, `auth-submit-button`, `sign-out-button` | Create + account |
-| `sidebar`, `sidebar-rail`, `nav-<id>` (home, shorts, subscriptions, you, history, playlists, watch-later, liked, trending, music, gaming, news, sports, learning) | Sidebar |
+| `create-button`, `notifications-button`, `sign-in-button`, `account-menu-button`, `auth-menu`, `sign-out-button` | Create + account |
+| `signin-page`, `signup-page`, `auth-name-input`, `auth-email-input`, `auth-password-input`, `auth-confirm-password-input`, `auth-submit-button`, `auth-error`, `demo-sign-in-button`, `signin-create-account-link`, `signup-signin-link`, `signin-continue-button`, `resend-confirmation-button` | Auth pages |
+| `settings-page`, `settings-account`, `settings-display-name`, `settings-avatar-url`, `settings-save-profile`, `settings-sign-in-link`, `settings-appearance`, `settings-theme-dark`, `settings-theme-light`, `settings-playback`, `settings-autoplay`, `settings-playback-speed`, `settings-notifications`, `settings-notify-subscriptions`, `settings-notify-comments`, `settings-notify-email`, `settings-connection`, `settings-connection-status`, `settings-connection-host`, `settings-demo-data`, `settings-reset-demo`, `you-settings-link` | Settings |
+| `sidebar`, `sidebar-rail`, `nav-<id>` (home, shorts, subscriptions, you, history, playlists, watch-later, liked, library, settings, trending, music, gaming, news, sports, learning) | Sidebar |
 | `mobile-nav`, `mobile-nav-<id>` (home, shorts, create, subscriptions, you), `mobile-drawer`, `drawer-backdrop`, `drawer-close` | Mobile navigation |
 | `category-chips`, `category-chip-<id>` | Home chips |
 | `video-grid`, `video-grid-loading`, `video-card`, `video-card-skeleton`, `video-thumbnail-link`, `video-title-link` | Grid and cards (cards also carry `data-video-id`) |

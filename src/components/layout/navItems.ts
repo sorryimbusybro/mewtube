@@ -9,6 +9,7 @@ import {
   Library,
   ListVideo,
   Music2,
+  Settings,
   Newspaper,
   PlaySquare,
   ThumbsUp,
@@ -73,7 +74,8 @@ export const YOU_NAV: NavItem[] = [
     isActive: (search) => new URLSearchParams(search).get('list') === 'LL',
   },
   { id: 'library', label: 'Library', icon: Library, to: '/library', path: '/library' },
-]
+  { id: 'settings', label: 'Settings', icon: Settings, to: '/settings', path: '/settings' },
+] as NavItem[]
 
 export const EXPLORE_NAV: NavItem[] = [
   { id: 'trending', label: 'Trending', icon: Flame, to: '/feed/trending', path: '/feed/trending' },

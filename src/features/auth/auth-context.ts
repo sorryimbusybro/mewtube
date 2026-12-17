@@ -7,6 +7,11 @@ export interface AuthResult {
   needsEmailConfirmation?: boolean
 }
 
+export interface UpdateProfileInput {
+  displayName?: string
+  avatarUrl?: string
+}
+
 export interface AuthContextValue {
   user: AuthUser | null
   /** True while the Supabase session is being restored on first load. */
@@ -18,6 +23,10 @@ export interface AuthContextValue {
   /** Demo mode only: sign in as the bundled demo viewer. */
   signInDemo: () => Promise<void>
   signOut: () => Promise<void>
+  /** Update the signed-in user's display name and/or avatar URL. */
+  updateProfile: (input: UpdateProfileInput) => Promise<AuthResult>
+  /** Supabase mode only: send the sign-up confirmation email again. */
+  resendConfirmation: (email: string) => Promise<AuthResult>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

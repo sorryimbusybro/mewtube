@@ -99,7 +99,7 @@ Open **Authentication → URL Configuration**:
 
 1. `npm run dev` and open http://localhost:3000.
 2. The home feed now loads from your `videos` table (29 seeded videos).
-3. Click **Sign in**, switch to **Create an account**, enter a display name, email and password, and submit.
+3. Click **Sign in** (top right) to open `/signin`, click **Create account** to open `/signup`, enter a display name, email and password, and submit. Confirm your email if confirmation is enabled.
 4. Check **Table Editor → profiles**: a row was created for the new user.
 5. On a watch page, like the video, subscribe, save to Watch later and add a comment. Check the `likes`, `subscriptions`, `playlists`, `playlist_items`, `comments` and `watch_history` tables.
 6. Refresh the page: the session is restored and your state is still there.
@@ -122,7 +122,7 @@ Open **Authentication → URL Configuration**:
 
 - Re-run `supabase/seed.sql` to restore the demo videos (it does not overwrite existing rows).
 - To wipe everything, drop the tables and buckets in the SQL Editor and run the three files again.
-- In demo mode, the browser console command `localStorage` cleanup is `clearDemoState()` from `@/lib/data` (or just clear site data).
+- In demo mode, open **Settings → Demo data → Reset demo data**, run `clearDemoState()` from `@/lib/data` in the browser console, or just clear site data.
 
 ## 10. Security notes
 

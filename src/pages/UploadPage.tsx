@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Upload, VideoOff } from 'lucide-react'
 import type { Category, VideoVisibility } from '@/types'
 import { repository } from '@/lib/data'
@@ -62,12 +62,6 @@ export function UploadPage() {
       .catch(() => setCategories([]))
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (videoFile) URL.revokeObjectURL(videoFile.previewUrl)
-    }
-  }, [videoFile])
-
   const onVideoFile = async (file: File | undefined) => {
     if (!file) return
     if (videoFile) URL.revokeObjectURL(videoFile.previewUrl)
@@ -95,15 +89,22 @@ export function UploadPage() {
         <EmptyState
           icon={<Upload size={40} strokeWidth={1.5} aria-hidden="true" />}
           title="Sign in to upload a video"
-          description="Use the Sign in button at the top right, then come back to create page."
+          description="Sign in with your account or use Demo sign in, then come back to this page."
           action={
-            <button
-              type="button"
-              onClick={() => showToast('Use the Sign in button at the top right')}
-              className="bg-chip hover:bg-chip-hover text-text h-9 rounded-full px-4 text-sm font-medium"
-            >
-              Got it
-            </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                to="/signin?next=%2Fupload"
+                className="bg-link inline-flex h-10 items-center rounded-full px-5 text-sm font-medium text-white hover:opacity-90"
+              >
+                Sign in to upload
+              </Link>
+              <Link
+                to="/signup?next=%2Fupload"
+                className="bg-chip hover:bg-chip-hover text-text inline-flex h-10 items-center rounded-full px-5 text-sm font-medium"
+              >
+                Create account
+              </Link>
+            </div>
           }
         />
       </div>
@@ -129,6 +130,7 @@ export function UploadPage() {
     try {
       const channel = await repository.ensureUserChannel(user.id, user.display_name)
       let finalVideoUrl: string
+      const isLocalDemoFile = source === 'file' && repository.mode === 'demo'
       if (source === 'file' && videoFile) {
         finalVideoUrl =
           repository.mode === 'demo'
@@ -156,7 +158,12 @@ export function UploadPage() {
           .filter(Boolean),
         visibility,
       })
-      showToast(visibility === 'public' ? 'Video published' : `Video saved as ${visibility}`)
+      const publishedMessage = visibility === 'public' ? 'Video published' : `Video saved as ${visibility}`
+      showToast(
+        isLocalDemoFile
+          ? `${publishedMessage}. The local file plays in this tab only.`
+          : publishedMessage,
+      )
       navigate(`/watch?v=${encodeURIComponent(created.id)}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish your video. Try again.')
@@ -223,10 +230,11 @@ export function UploadPage() {
 
           {isDemo && (
             <p className="text-text-secondary mt-3 rounded-lg bg-chip px-3 py-2 text-xs leading-5">
-              <span className="text-text font-medium">Demo mode limit:</span> a chosen file plays from a
-              temporary link that only lives in this tab, so it stops working after a page reload. A
-              pasted URL is saved as text and keeps working. Thumbnails are saved as small compressed
-              images in this browser.
+              <span className="text-text font-medium">Demo mode limit:</span> a chosen video file
+              plays from a temporary link that only lives in this tab. It works while you stay in the
+              tab, but stops working after a page reload, so watch page will ask you to upload it
+              again. Paste a video URL instead if you need it to keep working after reload.
+              Thumbnails are saved as small compressed images in this browser.
             </p>
           )}
         </fieldset>

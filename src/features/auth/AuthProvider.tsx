@@ -132,6 +132,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [isDemo, persistDemoUser])
 
+  const updateProfile = useCallback<AuthContextValue['updateProfile']>(
+    async (input): Promise<AuthResult> => {
+      if (!user) return { error: 'Sign in to update your profile.' }
+      const displayName = input.displayName?.trim()
+      const avatarUrl = input.avatarUrl?.trim()
+      if (input.displayName !== undefined && !displayName) {
+        return { error: 'Display name cannot be empty.' }
+      }
+      if (isDemo) {
+        persistDemoUser({
+          ...user,
+          display_name: displayName || user.display_name,
+          avatar_url: avatarUrl || user.avatar_url,
+        })
+        return { error: null }
+      }
+      if (!supabase) return { error: 'Supabase is not configured.' }
+      const meta: Record<string, string> = {}
+      if (displayName) meta.display_name = displayName
+      if (avatarUrl) meta.avatar_url = avatarUrl
+      if (Object.keys(meta).length === 0) return { error: null }
+      const { error } = await supabase.auth.updateUser({ data: meta })
+      if (error) return { error: error.message }
+      // Keep the public profile row in sync when the profiles table exists.
+      const row: Record<string, string> = { updated_at: new Date().toISOString() }
+      if (displayName) row.display_name = displayName
+      if (avatarUrl) row.avatar_url = avatarUrl
+      await supabase.from('profiles').update(row).eq('id', user.id).then(
+        () => undefined,
+        () => undefined,
+      )
+      return { error: null }
+    },
+    [isDemo, persistDemoUser, user],
+  )
+
+  const resendConfirmation = useCallback<AuthContextValue['resendConfirmation']>(
+    async (email): Promise<AuthResult> => {
+      if (isDemo) return { error: 'Email confirmation is not used in demo mode.' }
+      if (!supabase) return { error: 'Supabase is not configured.' }
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined },
+      })
+      return { error: error?.message ?? null }
+    },
+    [isDemo],
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -142,8 +192,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       signInDemo,
       signOut,
+      updateProfile,
+      resendConfirmation,
     }),
-    [user, initializing, isDemo, signIn, signUp, signInDemo, signOut],
+    [user, initializing, isDemo, signIn, signUp, signInDemo, signOut, updateProfile, resendConfirmation],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

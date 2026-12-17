@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clock, History as HistoryIcon, ListVideo, ThumbsUp, UserRound, Video } from 'lucide-react'
+import { Clock, History as HistoryIcon, ListVideo, Settings, ThumbsUp, UserRound, Video } from 'lucide-react'
 import type { Channel, PlaylistSummary, VideoWithChannel, WatchHistoryItem } from '@/types'
 import { repository } from '@/lib/data'
 import { formatDuration, formatViews, timeAgo } from '@/lib/format'
@@ -78,6 +78,22 @@ export function YouPage() {
           icon={<UserRound size={40} strokeWidth={1.5} aria-hidden="true" />}
           title="Sign in to see your page"
           description="Your history, playlists, liked videos and uploads live here."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                to="/signin?next=%2Ffeed%2Fyou"
+                className="bg-link inline-flex h-10 items-center rounded-full px-5 text-sm font-medium text-white hover:opacity-90"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/signup?next=%2Ffeed%2Fyou"
+                className="bg-chip hover:bg-chip-hover text-text inline-flex h-10 items-center rounded-full px-5 text-sm font-medium"
+              >
+                Create account
+              </Link>
+            </div>
+          }
         />
       </div>
     )
@@ -99,14 +115,24 @@ export function YouPage() {
           <p className="text-text-secondary mt-1 text-sm">
             <span data-testid="you-handle">{handle}</span> · {user.email}
           </p>
-          {channel && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            {channel && (
+              <Link
+                to={`/channel/${encodeURIComponent(channel.id)}`}
+                className="text-link inline-block text-sm font-medium hover:underline"
+              >
+                View your channel
+              </Link>
+            )}
             <Link
-              to={`/channel/${encodeURIComponent(channel.id)}`}
-              className="text-link mt-1 inline-block text-sm font-medium hover:underline"
+              to="/settings"
+              data-testid="you-settings-link"
+              className="text-link inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
             >
-              View your channel
+              <Settings size={15} aria-hidden="true" />
+              Settings
             </Link>
-          )}
+          </div>
         </div>
       </div>
 

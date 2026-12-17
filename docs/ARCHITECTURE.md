@@ -23,6 +23,8 @@ main.tsx
                   ├─ /watch            WatchPage
                   ├─ /shorts, /shorts/:id  ShortsPage
                   ├─ /upload           UploadPage
+                  ├─ /signin, /signup  SignInPage, SignUpPage
+                  ├─ /settings         SettingsPage
                   ├─ /channel/:channelId   ChannelPage
                   ├─ /@handle          ChannelView via HandleRoutePage
                   ├─ /history, /library, /playlists, /you, /notifications  dedicated pages
@@ -41,7 +43,9 @@ main.tsx
 | `/watch?v=ID` | `WatchPage` | Live: player, info, actions, Save picker, queue panel, description, comments (sort, likes, replies), Up next. Missing id shows "This video isn't available". |
 | `/shorts`, `/shorts/:id` | `ShortsPage` | Live: vertical scroll-snap player with up/down arrows, like, comment link and share. |
 | `/channel/:channelId`, `/@handle` | `ChannelPage` / `HandleRoutePage` | Live: banner, avatar, Subscribe, tabs Home / Videos / Shorts (if any) / About. |
-| `/upload` | `UploadPage` | Live: file or URL source, metadata, thumbnail, visibility. |
+| `/upload` | `UploadPage` | Live: file or URL source, metadata, thumbnail, visibility. Signed out shows links to `/signin` and `/signup` with `?next=/upload`. |
+| `/signin`, `/signup` | `SignInPage`, `SignUpPage` | Live: YouTube-style auth card. Demo sign in, email/password sign in, account creation, Supabase confirmation screen with resend, `?next=` redirect. Signed-in users see a continue/settings/sign-out card. |
+| `/settings` | `SettingsPage` | Live: account profile edit, appearance (dark/light), playback defaults, notification preferences, Supabase connection state, reset demo data. |
 | `/history`, `/feed/history` | `HistoryPage` | Live: remove one, clear all. |
 | `/library` | `LibraryPage` | Live: shortcuts to history, playlists, watch later and liked videos. |
 | `/playlists`, `/feed/playlists` | `PlaylistsPage` | Live: system playlists (Watch later, Liked videos) and custom playlists with create/rename/delete. |
@@ -102,7 +106,7 @@ Page / feature hook
 - `recordWatchHistory` keeps one entry per video (max 100), newest first, with a snapshot of the video.
 - Playlists and their items are stored in `mewtube:demo:playlists` and `mewtube:demo:playlistItems:<playlistId>`.
 - Visibility: `listVideos` returns public non-short videos by default; owner queries pass `includeAll`. Shorts are returned when `includeShorts` is set.
-- Uploads: uploaded videos live in `mewtube:demo:videos`; user channels in `mewtube:demo:userChannels`; `uploadToBucket` returns an object URL in demo mode.
+- Uploads: uploaded videos live in `mewtube:demo:videos`; user channels in `mewtube:demo:userChannels`; `uploadToBucket` returns an object URL in demo mode. The upload page does not revoke that URL on navigation, so the new video plays in the same tab. After a reload the blob URL is dead and `VideoPlayer` shows a clear "local demo upload is no longer available" overlay instead of a generic error.
 - Comment likes live in `mewtube:demo:commentLikes:<userId>` with count deltas in `mewtube:demo:commentDeltas`.
 - Notifications are seeded on first read from `DEMO_NOTIFICATIONS` into `mewtube:demo:notifications:<userId>`.
 
@@ -126,7 +130,9 @@ No global state library. State lives where it is used:
 | Theme | `useTheme()` in `Header` | `html.light` / `html.dark` + `mewtube:theme` |
 | Sidebar collapsed | `AppShell` | `mewtube:ui:sidebar-collapsed` |
 | Mobile drawer open | `AppShell` | none |
-| Autoplay | `WatchPage` | `mewtube:ui:autoplay` (default on) |
+| Autoplay | `WatchPage`, `SettingsPage` | `mewtube:ui:autoplay` (default on) |
+| Default playback speed | `SettingsPage` -> `VideoPlayer` | `mewtube:ui:playbackRate` (default 1) |
+| Notification preferences | `SettingsPage` | `mewtube:ui:notifications` (subscriptions/comments/email booleans) |
 | Queue | `WatchPage` + `features/videos/prefs.ts` | `mewtube:ui:queue` (`mewtube:queue-changed` window event) |
 | Hidden videos | `VideoGrid` / `UpNextList` + prefs | `mewtube:ui:hidden` |
 | Notifications badge | `Header` | via repository; refreshes on `mewtube:notifications-changed` and route change |
@@ -144,13 +150,14 @@ All data effects use a `cancelled` flag in their cleanup to ignore late response
 
 ## 5. Auth model
 
-`AuthContextValue` (`features/auth/auth-context.ts`): `user: AuthUser | null`, `initializing`, `mode`, `isDemo`, `signIn(email, password)`, `signUp(email, password, displayName?)`, `signInDemo()`, `signOut()`.
+`AuthContextValue` (`features/auth/auth-context.ts`): `user: AuthUser | null`, `initializing`, `mode`, `isDemo`, `signIn(email, password)`, `signUp(email, password, displayName?)`, `signInDemo()`, `signOut()`, `updateProfile({ displayName?, avatarUrl? })`, `resendConfirmation(email)`.
 
 `AuthUser = { id, email, display_name, avatar_url, isDemo }`.
 
 - **Demo mode:** sessions live in localStorage. `signInDemo()` signs in the bundled `DEMO_USER` (`demo-user-0001`, "Demo Viewer"). `signIn` / `signUp` accept any email (no password check) and create a local user `demo-<email>` with a display name derived from the email. `signOut()` clears the session.
 - **Supabase mode:** `getSession()` restores the session on load (`initializing` is true until then). `onAuthStateChange` keeps `user` in sync. `signIn` calls `signInWithPassword`, `signUp` passes `display_name` in user metadata and `emailRedirectTo = window.location.origin`, `signOut` calls `supabase.auth.signOut()`. The `profiles` row is created by the `on_auth_user_created` trigger on `auth.users`.
-- `AuthMenu` (header) is the only sign-in UI in piece 1. Piece 2 adds full pages but should keep the same context API.
+- `updateProfile` in demo mode updates the stored local user. In Supabase mode it calls `auth.updateUser({ data })` and best-effort updates the matching `profiles` row.
+- UI: signed out, `AuthMenu` renders a "Sign in" link to `/signin`. Signed in, it renders the avatar button and a menu with Your page, Settings and Sign out. The sign-in and sign-up pages live in `src/pages/SignInPage.tsx` and `src/pages/SignUpPage.tsx`, with shared card/input pieces in `src/features/auth/AuthCard.tsx` and helpers in `auth-form.ts`.
 
 Signed-in-only behavior on the watch page: reactions, subscriptions, watch later, watch history and adding comments. Signed out, these controls show a toast asking the user to sign in.
 
@@ -209,6 +216,6 @@ Run `npm run seed:generate` after changing demo data. Seeded channels and commen
 
 ## 9. Still open
 
-- **Auth pages (piece 2):** use `useAuth()`; routes `/signin`, `/signup` can call `signIn`, `signUp`, `signInDemo`. Replace the header `AuthMenu` trigger with links to those pages if wanted.
-- **Settings page, PWA service worker, accessibility and performance pass.**
+- **PWA service worker, offline shell, accessibility and performance pass.**
+- Forgot-password / reset-password flow, avatar file upload to the `avatars` bucket, and profile bio editing.
 - Captions and video quality are placeholders; download is intentionally not implemented.

@@ -33,7 +33,11 @@ export function MobileNav() {
       label: 'You',
       to: '/feed/you',
       icon: UserRound,
-      active: pathname.startsWith('/feed/you') || pathname === '/you' || pathname.startsWith('/library'),
+      active:
+        pathname.startsWith('/feed/you') ||
+        pathname === '/you' ||
+        pathname.startsWith('/library') ||
+        pathname.startsWith('/settings'),
     },
   ]
 

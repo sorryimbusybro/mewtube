@@ -279,7 +279,7 @@ export function WatchPage() {
   }
 
   const handleDownload = () => {
-    showToast('Download is not available yet. Mewtube is a streaming demo.')
+    showToast('Downloads are not available yet. Mewtube streams videos and does not save files.')
   }
 
   const handlePlayerEnded = () => {

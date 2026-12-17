@@ -41,21 +41,27 @@ Done in this update:
 Still limited in this build:
 
 - Captions and quality are placeholders; download is not available.
-- Demo uploads with a local file play only in the same tab (blob URL); thumbnails are compressed data URLs in localStorage.
+- Demo uploads with a local file play only in the same tab (blob URL). After a reload the watch page shows a clear message; thumbnails are compressed data URLs in localStorage.
 - Comment replies are one level deep; comment dislikes are not stored.
 - No pagination or infinite scroll; lists are capped.
-- Auth remains the header popover (piece 2 screens not started).
-- Settings page, service worker/PWA offline shell and accessibility/performance pass are still open.
+- Service worker/PWA offline shell and accessibility/performance pass are still open.
 
-## Piece 2 — Auth screens
+## Piece 2 — Auth screens (done)
+
+Done in the final piece:
+
+- `/signin` and `/signup` pages (email + password, display name on sign up) styled like a Google/YouTube account card, with `?next=` redirect back to the page that asked for sign in.
+- Email confirmation screen with resend in Supabase mode.
+- Header "Sign in" link goes to `/signin`; the signed-in avatar menu has Your page, Settings and Sign out.
+- Settings page at `/settings` with account profile edit (display name, avatar URL), appearance, playback, notifications, Supabase connection state and demo data reset.
+- Demo mode: "Demo sign in" on both pages, demo account creation in localStorage, and reset from Settings.
+
+Original plan (all done except a separate reset-password page):
 
 - `/signin` and `/signup` pages (email + password, display name on sign up), styled like the rest of the app.
-- Forgot password (reset email + `/reset-password` page using `detectSessionInUrl`).
-- Email confirmation screen and resend option for Supabase mode.
-- Demo mode: "Demo sign in" and email sign-in on the same pages; optional "reset demo data" action.
-- Signed-in account page or menu with profile edit (display name, handle, avatar upload to the `avatars` bucket, bio).
-- Header: point "Sign in" to `/signin` (or keep the popover and add "More options").
-- Tests/QA ids for all auth controls. Docs updated.
+- Forgot password (reset email + `/reset-password` page using `detectSessionInUrl`) — still open.
+- Signed-in account page or menu with profile edit (display name, handle, avatar upload to the `avatars` bucket, bio) — display name and avatar URL are editable in Settings; avatar file upload and bio are still open.
+- Tests/QA ids for all auth controls and docs — done.
 
 ## Piece 3 — Upload, comments, likes
 
@@ -73,7 +79,7 @@ Still limited in this build:
 - Subscriptions: `/feed/subscriptions` feed of subscribed channels, subscription management list, simple notifications page.
 - Library: `/feed/history` (grouped by day, remove item, clear all), `/feed/playlists` (user playlists, create/rename/delete), `/playlist?list=ID` with `WL` (Watch later) and `LL` (Liked videos), "Save to playlist" dialog.
 - `/feed/you` overview page.
-- Settings page: theme, autoplay default, playback speed default, reset demo data.
+- Settings page: theme, autoplay default, playback speed default, notification preferences, Supabase connection state, reset demo data — done.
 - PWA: service worker, offline shell, install prompt, proper 192/512 PNG icons and maskable icon, apple-touch-icon.
 - Accessibility pass: keyboard navigation, focus trap in menus and drawer, screen reader labels.
 - Performance: route-level code splitting, image `srcset`/size hints, lazy sections.

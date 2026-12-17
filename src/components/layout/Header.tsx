@@ -154,23 +154,24 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
           <Plus size={20} aria-hidden="true" />
           <span className="hidden lg:inline">Create</span>
         </Link>
-        <IconButton
-          label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
-          className="hidden sm:inline-flex"
-          data-testid="notifications-button"
-          onClick={() => navigate('/notifications')}
-        >
-          <Bell size={24} />
-          {unread > 0 && (
-            <span
-              aria-hidden="true"
-              data-testid="notifications-badge"
-              className="bg-accent absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-medium text-white"
-            >
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
-        </IconButton>
+        <span className="hidden sm:block">
+          <IconButton
+            label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
+            data-testid="notifications-button"
+            onClick={() => navigate('/notifications')}
+          >
+            <Bell size={24} />
+            {unread > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid="notifications-badge"
+                className="bg-accent absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-medium text-white"
+              >
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </IconButton>
+        </span>
         <IconButton
           label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           onClick={toggleTheme}

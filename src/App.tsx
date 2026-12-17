@@ -18,6 +18,9 @@ import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
 import { YouPage } from '@/pages/YouPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { ShortsPage } from '@/pages/ShortsPage'
+import { SignInPage } from '@/pages/SignInPage'
+import { SignUpPage } from '@/pages/SignUpPage'
+import { SettingsPage } from '@/pages/SettingsPage'
 
 /** Scroll to the top when the route (path or query) changes. */
 function ScrollToTop() {
@@ -54,6 +57,9 @@ export default function App() {
               <Route path="playlist/:playlistId" element={<PlaylistDetailPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="upload" element={<UploadPage />} />
+              <Route path="signin" element={<SignInPage />} />
+              <Route path="signup" element={<SignUpPage />} />
+              <Route path="settings" element={<SettingsPage />} />
               <Route path="channel/:channelId" element={<ChannelPage />} />
               <Route path="shorts" element={<ShortsPage />} />
               <Route path="shorts/:shortId" element={<ShortsPage />} />
