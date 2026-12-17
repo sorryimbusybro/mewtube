@@ -10,7 +10,7 @@ Mewtube is built in four pieces. Each piece must leave the app working in demo m
 - Home feed: 14 category chips, 1/2/3/4-column responsive video grid, skeletons, empty and error states, card hover quick actions.
 - Search: header search pill (clear button, search button, mic), `/results?search_query=...` results page with a mobile search bar, result count and empty state.
 - Watch page: `/watch?v=ID` with the custom HTML5 player (play/pause, progress with buffering and hover time, volume/mute, playback speed, captions placeholder, theater, fullscreen, keyboard shortcuts), title, like/dislike, share/save/download, channel row with subscribe, expandable description, comments (read + add), Up next with autoplay toggle.
-- Demo data: 29 videos across 14 categories, 10 channels, 16 comments, a demo user, working public sample MP4s, picsum thumbnails.
+- Demo data: 29 videos across 14 categories, 10 channels, 18 comments (two replies added in UI clone piece 2), a demo user, working public sample MP4s, picsum thumbnails.
 - Data layer: `AppRepository` interface with `DemoRepository` (localStorage for user state) and `SupabaseRepository`; app config with automatic demo mode detection; auth context with demo and Supabase sessions.
 - Supabase SQL: `schema.sql` (10 tables, indexes, updated_at triggers, counter triggers, RLS policies, new-user profile trigger), `storage.sql` (3 buckets with policies), `seed.sql` (generated from demo data).
 - Docs: README, AGENTS, DESIGN, ARCHITECTURE, ROADMAP, SUPABASE.
@@ -39,10 +39,27 @@ The owner asked for the interface to match youtube.com as closely as possible, w
 
 Still for the next UI clone pieces:
 
-- Piece 2: watch page, Shorts, channel pages, and any shared player/channel polish.
+- Piece 2: done — see below.
 - Piece 3: upload and the remaining pages, final cross-page QA, then optional Supabase setup instructions.
 
-## Piece 3/4 library update (done — current build)
+## UI clone pass — Piece 2 (done — current build)
+
+This piece covers Shorts, chips/buttons/save-style controls, the watch page and channel pages:
+
+- **Shorts swipe fix:** `/shorts` loads the list once and keeps every slide mounted with its `<video preload="auto">`; scrolling only changes the active index and URL (`replace`), never refetches or remounts the player. The next/previous Short is already buffered, so swiping is instant with no poster, skeleton, spinner or play-overlay flash. Keyboard Up/Down, desktop arrows, touch swipe, scroll-snap, progress line, reactions and share all work; the player does not remount when the URL updates.
+- **Chips/buttons/controls audit:** one token system everywhere. Chips and action pills use `bg-chip` (#272727 dark / #f2f2f2 light) with `bg-chip-hover`; active chips are white in dark and black in light; links, signed-in accents and the outlined Sign in button use `--link` (#3ea6ff dark / #065fd4 light); Subscribe is solid white/black, Subscribed is grey `bg-chip`; Liked uses a filled thumb; dialog primary buttons are blue text. Removed blue tint cards, red-tinted error boxes, red destructive buttons, low-contrast white-on-light-blue primary buttons and other off-brand colors from Settings, Playlists, auth pages, Upload, You and queue/save controls.
+- **Watch page:** two-column layout at xl (main player up to 1100px, 24px gap, 390px Up next); 16:9 black player rounded 12px; title 20px bold; one channel/actions row at 1440px with 40px avatar, `@handle • subscribers`, Subscribe, joined Like|Dislike pill, Share, Save, Download and more menu; phone action row scrolls sideways. Description box is rounded `bg-chip` with views/date, blue hashtags, `...more`, publish/category details and a related strip. Comments show @handle, time, Like/Dislike, Reply, three-dot menu, expandable replies and a reply composer. Up next has filter chips (All, From the channel, Related, current topic), horizontal cards (168px thumbnails, 8px gap, 2-line title, channel, views + time, menu), autoplay toggle and queue panel. Recommendations exclude Shorts in both repositories.
+- **Player:** native-looking controls — large center play, play/pause, next, mute + desktop hover volume slider with round thumb, time, CC, settings popup (Autoplay, 0.25x-2x speed, quality list, subtitles), miniplayer, theater at xl+, fullscreen; controls auto-hide after 2.8s while playing and show on mouse move/tap/keyboard focus; red progress bar with buffered line and hover scrubber dot; phones hide miniplayer/theater and the hover slider, and settings opens as a bottom sheet above the bottom nav. Settings popup is height-clamped so it never clips above the player.
+- **Dialogs:** shared `Dialog` component (rounded, dim backdrop, Escape/backdrop/close button). Save to playlist is a checkbox list with a create-new row and a sign-in prompt for guests; Share has a link input, copy button and share targets; Download explains availability with quality rows. Cancel is neutral, primary actions are blue text buttons.
+- **Channel page:** full visual clone for `/@handle` and `/channel/:id`: banner (rounded 16:9 on phone, 6.2:1 desktop, dark gradient over images, neutral grey token fallback), 80px/160px avatar overlapping the header, 36px name, verified badge, handle, subscribers and video count, description snippet and Links, Subscribe (solid / grey joined), Join for verified channels, Bell, and all seven tabs (Home, Videos, Shorts, Live, Playlists, Community, About) with underline active state and clean empty states. Home uses the home card grid widths.
+- **Data/seed:** demo channel banners set to `null` (neutral fallback), two seeded replies added to the first video, `getRecommendedVideos` excludes Shorts in demo mode, and `supabase/seed.sql` regenerated (34 videos, 18 comments).
+- **QA:** typecheck, lint, build and `/mewtube/` base build pass; browser QA at 1440px and 360px in dark and light for watch, Shorts (four real touch swipes at 360px, same DOM nodes, no loading overlay, active video readyState 4 and playing after each), channel (`/@` and `/channel/:id`), Home and Search chips; no horizontal overflow; signed-in Save checkbox list, likes, subscribe, comment and reply composer tested in demo mode.
+
+Still for piece 3:
+
+- Upload and the remaining pages polish, final cross-page QA, then optional Supabase setup instructions.
+
+## Piece 3/4 library update (done before UI clone piece 2)
 
 Done in this update:
 

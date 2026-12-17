@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Check, Clock, Plus, X } from 'lucide-react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { Check, Clock, Plus } from 'lucide-react'
 import type { PlaylistSummary, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
 
@@ -13,9 +15,10 @@ interface PlaylistPickerProps {
   onWatchLaterChange?: (saved: boolean) => void
 }
 
-/** "Save to…" dialog: Watch later, custom playlists (toggle), and create new. */
+/** "Save to playlist" dialog: checkbox list for Watch later, custom playlists and create new. */
 export function PlaylistPicker({ open, video, onClose, onWatchLaterChange }: PlaylistPickerProps) {
   const { user } = useAuth()
+  const location = useLocation()
   const { showToast } = useToast()
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([])
   const [watchLaterIds, setWatchLaterIds] = useState<string[]>([])
@@ -42,17 +45,6 @@ export function PlaylistPicker({ open, video, onClose, onWatchLaterChange }: Pla
     setNewTitle('')
     void load()
   }, [open, load])
-
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
-
-  if (!open) return null
 
   const inWatchLater = watchLaterIds.includes(video.id)
 
@@ -128,22 +120,24 @@ export function PlaylistPicker({ open, video, onClose, onWatchLaterChange }: Pla
     checked: boolean
     label: string
     sub?: string
-    icon?: React.ReactNode
+    icon?: ReactNode
     onClick: () => void
     testId?: string
   }) => (
     <button
       type="button"
+      role="menuitemcheckbox"
+      aria-checked={checked}
       data-testid={testId}
       disabled={busy}
       onClick={onClick}
-      className="hover:bg-menu-hover flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left"
+      className="hover:bg-menu-hover flex min-h-10 w-full items-center gap-3 rounded-lg px-2 py-2 text-left"
     >
       <span
-        className={`flex size-5 shrink-0 items-center justify-center rounded ${
-          checked ? 'bg-text text-bg' : 'border-border border'
-        }`}
         aria-hidden="true"
+        className={`flex size-5 shrink-0 items-center justify-center rounded-[4px] ${
+          checked ? 'bg-link text-bg' : 'border-border border'
+        }`}
       >
         {checked && <Check size={14} strokeWidth={3} />}
       </span>
@@ -155,88 +149,123 @@ export function PlaylistPicker({ open, video, onClose, onWatchLaterChange }: Pla
     </button>
   )
 
+  if (!user) {
+    const next = encodeURIComponent(`${location.pathname}${location.search}`)
+    return (
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title="Save video to..."
+        testId="playlist-picker"
+        maxWidthClass="max-w-[400px]"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              data-testid="picker-cancel"
+              className="text-text hover:bg-hover h-9 rounded-full px-4 text-sm font-medium"
+            >
+              Cancel
+            </button>
+            <Link
+              to={`/signin?next=${next}`}
+              data-testid="picker-sign-in"
+              className="text-link hover:bg-link/10 inline-flex h-9 items-center rounded-full px-4 text-sm font-medium"
+            >
+              Sign in
+            </Link>
+          </>
+        }
+      >
+        <p className="text-text-secondary px-1 py-2 text-sm leading-5">
+          Sign in to save videos to a playlist.
+        </p>
+      </Dialog>
+    )
+  }
+
   return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Save to playlist"
-      data-testid="playlist-picker"
-    >
-      <button
-        type="button"
-        aria-label="Close playlist picker"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/60"
-      />
-      <div className="bg-menu shadow-menu border-divider animate-pop-in relative flex max-h-[80dvh] w-full max-w-sm flex-col rounded-xl border">
-        <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <h2 className="text-text text-base font-medium">Save video to…</h2>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Save video to…"
+      testId="playlist-picker"
+      maxWidthClass="max-w-[400px]"
+      bodyClassName="px-2 pb-2"
+      footer={
+        <>
           <button
             type="button"
-            aria-label="Close"
             onClick={onClose}
-            className="text-text hover:bg-hover inline-flex size-8 items-center justify-center rounded-full"
+            data-testid="picker-cancel"
+            className="text-text hover:bg-hover h-9 rounded-full px-4 text-sm font-medium"
           >
-            <X size={20} aria-hidden="true" />
+            Cancel
           </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-2">
-          <Row
-            checked={inWatchLater}
-            label="Watch later"
-            sub="Private · saved for you"
-            icon={<Clock size={20} aria-hidden="true" />}
-            onClick={() => void toggleWatchLater()}
-            testId="picker-watch-later"
-          />
-          <hr className="border-divider my-2" />
-          {loading ? (
-            <div className="space-y-2 p-2" aria-hidden="true">
-              <div className="skeleton h-8 w-full rounded-lg" />
-              <div className="skeleton h-8 w-full rounded-lg" />
-            </div>
-          ) : playlists.length === 0 ? (
-            <p className="text-text-secondary px-2 py-2 text-sm">
-              No playlists yet. Create one below.
-            </p>
-          ) : (
-            playlists.map((playlist) => (
-              <Row
-                key={playlist.id}
-                checked={playlist.video_ids.includes(video.id)}
-                label={playlist.title}
-                sub={`${playlist.item_count} ${playlist.item_count === 1 ? 'video' : 'videos'} · ${playlist.visibility}`}
-                onClick={() => void togglePlaylist(playlist)}
-                testId="picker-playlist-row"
-              />
-            ))
-          )}
-        </div>
-
-        <form onSubmit={handleCreate} className="border-divider flex gap-2 border-t p-3">
-          <input
-            type="text"
-            value={newTitle}
-            onChange={(event) => setNewTitle(event.target.value)}
-            maxLength={100}
-            placeholder="New playlist name"
-            aria-label="New playlist name"
-            data-testid="picker-new-playlist-input"
-            className="border-border bg-search text-text placeholder:text-text-secondary h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm outline-none focus:border-link"
-          />
           <button
-            type="submit"
-            disabled={!newTitle.trim() || busy}
-            data-testid="picker-create-playlist"
-            className="bg-chip hover:bg-chip-hover text-text inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium disabled:opacity-50"
+            type="button"
+            onClick={onClose}
+            data-testid="picker-done"
+            className="text-link hover:bg-link/10 h-9 rounded-full px-4 text-sm font-medium"
           >
-            <Plus size={16} aria-hidden="true" />
-            Create
+            Done
           </button>
-        </form>
+        </>
+      }
+    >
+      <div className="px-2">
+        <Row
+          checked={inWatchLater}
+          label="Watch later"
+          sub="Private · saved for you"
+          icon={<Clock size={20} aria-hidden="true" />}
+          onClick={() => void toggleWatchLater()}
+          testId="picker-watch-later"
+        />
+        <hr className="border-divider my-2" />
+        {loading ? (
+          <div className="space-y-2 p-2" aria-hidden="true">
+            <div className="skeleton h-8 w-full rounded-lg" />
+            <div className="skeleton h-8 w-full rounded-lg" />
+          </div>
+        ) : playlists.length === 0 ? (
+          <p className="text-text-secondary px-2 py-2 text-sm">No playlists yet. Create one below.</p>
+        ) : (
+          playlists.map((playlist) => (
+            <Row
+              key={playlist.id}
+              checked={playlist.video_ids.includes(video.id)}
+              label={playlist.title}
+              sub={`${playlist.item_count} ${playlist.item_count === 1 ? 'video' : 'videos'} · ${playlist.visibility}`}
+              onClick={() => void togglePlaylist(playlist)}
+              testId="picker-playlist-row"
+            />
+          ))
+        )}
       </div>
-    </div>
+
+      <form onSubmit={handleCreate} className="border-divider mt-2 flex gap-2 border-t px-2 pt-3">
+        <input
+          type="text"
+          value={newTitle}
+          onChange={(event) => setNewTitle(event.target.value)}
+          maxLength={100}
+          placeholder="New playlist name"
+          aria-label="New playlist name"
+          data-testid="picker-new-playlist-input"
+          className="border-border bg-search text-text placeholder:text-text-secondary focus:border-link h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!newTitle.trim() || busy}
+          data-testid="picker-create-playlist"
+          className="bg-chip hover:bg-chip-hover text-text inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium disabled:opacity-50"
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create
+        </button>
+      </form>
+    </Dialog>
   )
 }

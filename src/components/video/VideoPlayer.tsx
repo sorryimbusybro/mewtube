@@ -1,20 +1,24 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import {
+  Check,
   Loader2,
   Maximize,
   Minimize,
   Pause,
+  PictureInPicture2,
   Play,
   RectangleHorizontal,
   RotateCcw,
   Settings,
+  SkipForward,
   Subtitles,
   Volume1,
   Volume2,
@@ -26,6 +30,16 @@ import { getDefaultPlaybackRate } from '@/features/settings/prefs'
 
 const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
+const QUALITY_OPTIONS = [
+  { id: 'auto', label: 'Auto' },
+  { id: '1080p', label: '1080p HD' },
+  { id: '720p', label: '720p' },
+  { id: '480p', label: '480p' },
+  { id: '360p', label: '360p' },
+] as const
+
+type Quality = (typeof QUALITY_OPTIONS)[number]['id']
+
 interface VideoPlayerProps {
   src: string
   poster: string
@@ -34,6 +48,10 @@ interface VideoPlayerProps {
   durationHint?: number
   theater: boolean
   onToggleTheater: () => void
+  autoplay: boolean
+  onAutoplayChange: (value: boolean) => void
+  /** Play the next queued video or recommendation. */
+  onNext?: () => void
   /** Called when the video reaches the end (used for autoplay and the queue). */
   onEnded?: () => void
 }
@@ -72,13 +90,15 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Custom HTML5 video player with YouTube-style controls:
- * play/pause, seek bar with hover time preview and buffering, volume/mute,
- * time, settings (playback speed + captions placeholder), theater mode and fullscreen.
+ * play/pause, next, seek bar with buffered line and hover preview, volume
+ * button + hover slider, time, settings (autoplay, playback speed, quality,
+ * captions), miniplayer, theater mode and fullscreen.
  *
  * Keyboard shortcuts (when focus is not in a text field):
  *   Space / K  play or pause        J / L  back or forward 10s
  *   F  fullscreen                   M  mute / unmute
- *   Arrow keys seek / volume        0-9  jump to 0%-90%
+ *   T  theater mode                 Arrow keys seek / volume
+ *   0-9  jump to 0%-90%
  */
 export function VideoPlayer({
   src,
@@ -87,11 +107,15 @@ export function VideoPlayer({
   durationHint = 0,
   theater,
   onToggleTheater,
+  autoplay,
+  onAutoplayChange,
+  onNext,
   onEnded,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
+  const volumeRef = useRef<HTMLDivElement>(null)
   const hideTimerRef = useRef<number | null>(null)
   const flashTimerRef = useRef<number | null>(null)
   const seekingRef = useRef(false)
@@ -108,9 +132,12 @@ export function VideoPlayer({
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
   const [rate, setRate] = useState(() => getDefaultPlaybackRate())
+  const [quality, setQuality] = useState<Quality>('auto')
   const [captionsOn, setCaptionsOn] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [settingsPosition, setSettingsPosition] = useState({ mobile: false, maxHeight: 420 })
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [miniplayer, setMiniplayer] = useState(false)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [hover, setHover] = useState<{ time: number; ratio: number } | null>(null)
   const [seekFlash, setSeekFlash] = useState<{ delta: number; id: number } | null>(null)
@@ -197,6 +224,14 @@ export function VideoPlayer({
     if (next > 0) video.muted = false
   }, [])
 
+  const setVolumeTo = useCallback((next: number) => {
+    const video = videoRef.current
+    if (!video) return
+    const clamped = clamp(next, 0, 1)
+    video.volume = clamped
+    video.muted = clamped === 0
+  }, [])
+
   const toggleFullscreen = useCallback(async () => {
     const container = containerRef.current
     const video = videoRef.current
@@ -265,6 +300,26 @@ export function VideoPlayer({
 
   useClickOutside(settingsRef, () => setShowSettings(false), showSettings)
 
+  // Keep the settings popup inside the viewport: a bottom sheet on phones and a
+  // scrollable popup above the controls on desktop (the player clips overflow).
+  useLayoutEffect(() => {
+    if (!showSettings) return
+    const update = () => {
+      const rect = settingsRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const mobile = window.matchMedia('(max-width: 639px)').matches
+      const playerTop = containerRef.current?.getBoundingClientRect().top ?? 0
+      const topGuard = Math.max(playerTop + 8, 64)
+      const maxHeight = mobile
+        ? Math.round(window.innerHeight * 0.6)
+        : Math.max(160, Math.min(rect.top - 8 - topGuard, Math.round(window.innerHeight * 0.7)))
+      setSettingsPosition({ mobile, maxHeight })
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [showSettings])
+
   // Clear timers on unmount.
   useEffect(
     () => () => {
@@ -273,6 +328,16 @@ export function VideoPlayer({
     },
     [],
   )
+
+  // Escape closes settings.
+  useEffect(() => {
+    if (!showSettings) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowSettings(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [showSettings])
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -302,6 +367,9 @@ export function VideoPlayer({
       } else if (key === 'm') {
         event.preventDefault()
         toggleMute()
+      } else if (key === 't') {
+        event.preventDefault()
+        onToggleTheater()
       } else if (key === 'arrowleft') {
         event.preventDefault()
         seekBy(-5)
@@ -322,7 +390,16 @@ export function VideoPlayer({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [togglePlay, seekBy, toggleFullscreen, toggleMute, changeVolumeBy, seekTo, revealControls])
+  }, [
+    togglePlay,
+    seekBy,
+    toggleFullscreen,
+    toggleMute,
+    changeVolumeBy,
+    seekTo,
+    revealControls,
+    onToggleTheater,
+  ])
 
   /* ------------------------------ progress dragging ------------------------------ */
 
@@ -374,6 +451,52 @@ export function VideoPlayer({
     }
   }
 
+  /* ------------------------------- volume slider ------------------------------- */
+
+  const volumeRatio = (clientX: number): number | null => {
+    const el = volumeRef.current
+    if (!el) return null
+    const rect = el.getBoundingClientRect()
+    if (rect.width <= 0) return null
+    return clamp((clientX - rect.left) / rect.width, 0, 1)
+  }
+
+  const handleVolumePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const ratio = volumeRatio(event.clientX)
+    if (ratio !== null) setVolumeTo(ratio)
+  }
+
+  const handleVolumePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const ratio = volumeRatio(event.clientX)
+    if (ratio !== null) setVolumeTo(ratio)
+  }
+
+  const handleVolumePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  const handleVolumeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      event.stopPropagation()
+      changeVolumeBy(-0.05)
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      event.stopPropagation()
+      changeVolumeBy(0.05)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setVolumeTo(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      setVolumeTo(1)
+    }
+  }
+
   /* ------------------------------------ render ------------------------------------ */
 
   const playedPercent = totalDuration > 0 ? clamp((currentTime / totalDuration) * 100, 0, 100) : 0
@@ -388,14 +511,21 @@ export function VideoPlayer({
       ref={containerRef}
       data-testid="video-player"
       data-playing={playing ? 'true' : 'false'}
+      data-miniplayer={miniplayer ? 'true' : 'false'}
       onMouseMove={revealControls}
       onTouchStart={revealControls}
+      onFocus={(event) => {
+        // Keyboard focus reveals controls; a mouse click keeps normal auto-hide.
+        if ((event.target as HTMLElement).matches?.(':focus-visible')) revealControls()
+      }}
       onMouseLeave={() => {
         if (playing) setHover(null)
       }}
-      className={`group/player relative w-full overflow-hidden bg-black select-none ${
-        isFullscreen ? 'h-full' : 'aspect-video'
-      } ${theater ? '' : 'xl:rounded-xl'}`}
+      className={`group/player overflow-hidden bg-black select-none ${
+        miniplayer
+          ? 'shadow-menu fixed right-4 bottom-4 z-[70] aspect-video w-[min(400px,calc(100vw-32px))] rounded-xl'
+          : `relative w-full ${isFullscreen ? 'h-full' : 'aspect-video'} ${theater || isFullscreen ? '' : 'xl:rounded-xl'}`
+      }`}
     >
       <video
         ref={videoRef}
@@ -470,12 +600,12 @@ export function VideoPlayer({
             title={ended ? 'Replay (k)' : 'Play (k)'}
             data-testid="player-center-play"
             onClick={togglePlay}
-            className="pointer-events-auto flex size-16 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80"
+            className="pointer-events-auto flex size-14 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 sm:size-[68px]"
           >
             {ended ? (
-              <RotateCcw size={30} aria-hidden="true" />
+              <RotateCcw size={32} aria-hidden="true" />
             ) : (
-              <Play size={34} fill="currentColor" aria-hidden="true" className="ml-1" />
+              <Play size={36} fill="currentColor" aria-hidden="true" className="ml-1" />
             )}
           </button>
         </div>
@@ -543,11 +673,11 @@ export function VideoPlayer({
       {!error && (
         <div
           className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-14 transition-opacity duration-200 ${
-            showControls ? 'opacity-100' : 'opacity-0 group-focus-within/player:opacity-100'
+            showControls ? 'opacity-100' : 'opacity-0'
           }`}
           data-testid="player-controls"
         >
-          <div className="pointer-events-auto text-white">
+          <div className={`${showControls ? 'pointer-events-auto' : 'pointer-events-none'} text-white`}>
             {/* Progress bar */}
             <div
               ref={progressRef}
@@ -569,8 +699,9 @@ export function VideoPlayer({
               onKeyDown={handleProgressKeyDown}
               className="group/progress relative mx-1 flex h-4 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:mx-2"
             >
-              <div className="relative h-1 w-full rounded-full bg-white/25 transition-[height] duration-100 group-hover/progress:h-[5px]">
+              <div className="relative h-[3px] w-full rounded-full bg-white/25 transition-[height] duration-100 group-hover/progress:h-[5px]">
                 <div
+                  data-testid="player-progress-buffered"
                   className="absolute inset-y-0 left-0 rounded-full bg-white/45"
                   style={{ width: `${bufferedPercent}%` }}
                 />
@@ -581,7 +712,8 @@ export function VideoPlayer({
                 />
                 <span
                   aria-hidden="true"
-                  className="bg-accent absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full transition-transform group-hover/progress:scale-100"
+                  data-testid="player-progress-thumb"
+                  className="bg-accent absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full transition-transform group-hover/progress:scale-100 group-focus-visible/progress:scale-100"
                   style={{ left: `${playedPercent}%` }}
                 />
               </div>
@@ -609,6 +741,10 @@ export function VideoPlayer({
                 )}
               </ControlButton>
 
+              <ControlButton label="Next video" onClick={() => onNext?.()} testId="player-next">
+                <SkipForward size={24} fill="currentColor" aria-hidden="true" />
+              </ControlButton>
+
               {/* Volume */}
               <div className="group/vol flex items-center">
                 <ControlButton
@@ -624,28 +760,43 @@ export function VideoPlayer({
                     <Volume2 size={24} aria-hidden="true" />
                   )}
                 </ControlButton>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={activeVolume}
-                  aria-label="Volume"
-                  data-testid="player-volume"
-                  onChange={(event) => {
-                    const video = videoRef.current
-                    if (!video) return
-                    const next = Number(event.target.value)
-                    video.volume = next
-                    video.muted = next === 0
-                  }}
-                  className="range-player h-1 w-0 cursor-pointer opacity-0 transition-all duration-150 group-focus-within/vol:w-16 group-focus-within/vol:opacity-100 group-hover/vol:w-16 group-hover/vol:opacity-100"
-                />
+                <div className="hidden w-0 items-center overflow-hidden opacity-0 transition-all duration-150 group-focus-within/vol:w-[72px] group-focus-within/vol:opacity-100 group-hover/vol:w-[72px] group-hover/vol:opacity-100 sm:flex">
+                  <div
+                    ref={volumeRef}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Volume"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(activeVolume * 100)}
+                    aria-valuetext={`${Math.round(activeVolume * 100)}%`}
+                    data-testid="player-volume"
+                    onPointerDown={handleVolumePointerDown}
+                    onPointerMove={handleVolumePointerMove}
+                    onPointerUp={handleVolumePointerUp}
+                    onPointerCancel={handleVolumePointerUp}
+                    onKeyDown={handleVolumeKeyDown}
+                    className="relative mx-2 flex h-4 w-14 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  >
+                    <div className="relative h-1 w-full rounded-full bg-white/30">
+                      <div
+                        data-testid="player-volume-fill"
+                        className="bg-white absolute inset-y-0 left-0 rounded-full"
+                        style={{ width: `${activeVolume * 100}%` }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="bg-white absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                        style={{ left: `${activeVolume * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <span
                 data-testid="player-time"
-                className="ml-1 text-xs font-medium text-white tabular-nums sm:text-[13px]"
+                className="ml-0.5 text-xs font-medium whitespace-nowrap text-white tabular-nums sm:ml-1 sm:text-[13px]"
               >
                 {formatDuration(currentTime)} / {formatDuration(totalDuration)}
               </span>
@@ -682,14 +833,37 @@ export function VideoPlayer({
                     role="menu"
                     aria-label="Player settings"
                     data-testid="player-settings-menu"
-                    className="animate-pop-in shadow-menu absolute right-0 bottom-12 w-64 max-w-[calc(100vw-16px)] rounded-xl bg-black/90 p-2 text-white backdrop-blur-sm"
+                    style={{ maxHeight: settingsPosition.maxHeight }}
+                    className={`animate-pop-in shadow-menu overflow-y-auto rounded-xl bg-black/95 p-2 text-white backdrop-blur-sm ${
+                      settingsPosition.mobile
+                        ? 'fixed inset-x-2 bottom-[72px] z-[80] w-auto'
+                        : 'absolute right-0 bottom-12 z-[60] w-72 max-w-[calc(100vw-16px)]'
+                    }`}
                   >
-                    <p className="px-2 pt-1 pb-2 text-sm font-medium">Playback speed</p>
-                    <div
-                      role="group"
-                      aria-label="Playback speed"
-                      className="grid grid-cols-4 gap-1"
-                    >
+                    <div className="flex items-center justify-between rounded-lg px-2 py-2 text-sm">
+                      <span>Autoplay</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoplay}
+                        aria-label="Autoplay"
+                        data-testid="player-settings-autoplay"
+                        onClick={() => onAutoplayChange(!autoplay)}
+                        className={`relative h-3.5 w-9 shrink-0 rounded-full transition-colors duration-150 ${
+                          autoplay ? 'bg-link' : 'bg-white/30'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`absolute top-1/2 left-0 size-4 -translate-y-1/2 rounded-full bg-white shadow transition-transform duration-150 ${
+                            autoplay ? 'translate-x-[18px]' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <hr className="my-2 border-white/15" />
+                    <p className="px-2 pt-1 pb-1 text-xs font-medium text-white/60">Playback speed</p>
+                    <div role="group" aria-label="Playback speed" className="flex flex-col">
                       {PLAYBACK_RATES.map((value) => (
                         <button
                           key={value}
@@ -702,13 +876,32 @@ export function VideoPlayer({
                             if (video) video.playbackRate = value
                             setRate(value)
                           }}
-                          className={`h-8 rounded-lg text-xs font-medium transition-colors ${
-                            rate === value
-                              ? 'bg-white text-black'
-                              : 'bg-white/10 hover:bg-white/20'
+                          className={`flex h-8 w-full items-center justify-between rounded-lg px-2 text-sm transition-colors ${
+                            rate === value ? 'bg-white/15 font-medium' : 'hover:bg-white/10'
                           }`}
                         >
-                          {value === 1 ? 'Normal' : value}
+                          <span>{value === 1 ? 'Normal' : `${value}x`}</span>
+                          {rate === value && <Check size={16} aria-hidden="true" />}
+                        </button>
+                      ))}
+                    </div>
+                    <hr className="my-2 border-white/15" />
+                    <p className="px-2 pt-1 pb-1 text-xs font-medium text-white/60">Quality</p>
+                    <div role="group" aria-label="Quality" className="flex flex-col">
+                      {QUALITY_OPTIONS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={quality === option.id}
+                          data-testid={`player-quality-${option.id}`}
+                          onClick={() => setQuality(option.id)}
+                          className={`flex h-8 w-full items-center justify-between rounded-lg px-2 text-sm transition-colors ${
+                            quality === option.id ? 'bg-white/15 font-medium' : 'hover:bg-white/10'
+                          }`}
+                        >
+                          <span>{option.label}</span>
+                          {quality === option.id && <Check size={16} aria-hidden="true" />}
                         </button>
                       ))}
                     </div>
@@ -719,25 +912,30 @@ export function VideoPlayer({
                       aria-checked={captionsOn}
                       data-testid="player-settings-captions"
                       onClick={() => setCaptionsOn((value) => !value)}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-sm hover:bg-white/10"
+                      className="flex h-9 w-full items-center justify-between rounded-lg px-2 text-sm hover:bg-white/10"
                     >
                       <span className="flex items-center gap-2">
                         <Subtitles size={18} aria-hidden="true" />
                         Subtitles/CC
                       </span>
-                      <span
-                        className={`text-xs font-medium ${captionsOn ? 'text-link' : 'text-white/60'}`}
-                      >
+                      <span className={`text-xs font-medium ${captionsOn ? 'text-link' : 'text-white/60'}`}>
                         {captionsOn ? 'On' : 'Off'}
                       </span>
                     </button>
-                    <div className="flex items-center justify-between rounded-lg px-2 py-2 text-sm text-white/70">
-                      <span>Quality</span>
-                      <span className="text-xs">720p HD (sample)</span>
-                    </div>
                   </div>
                 )}
               </div>
+
+              {/* Miniplayer (hidden on phones) */}
+              <ControlButton
+                label={miniplayer ? 'Exit miniplayer' : 'Miniplayer'}
+                onClick={() => setMiniplayer((value) => !value)}
+                active={miniplayer}
+                testId="player-miniplayer"
+                className="max-sm:hidden"
+              >
+                <PictureInPicture2 size={22} aria-hidden="true" />
+              </ControlButton>
 
               {/* Theater mode (desktop wide screens only) */}
               <ControlButton
@@ -745,7 +943,7 @@ export function VideoPlayer({
                 onClick={onToggleTheater}
                 active={theater}
                 testId="player-theater"
-                className="hidden xl:inline-flex"
+                className="max-xl:hidden"
               >
                 <RectangleHorizontal size={22} aria-hidden="true" />
               </ControlButton>

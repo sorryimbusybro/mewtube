@@ -1,22 +1,54 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, Bookmark, Download, Share2, ThumbsDown, ThumbsUp, VideoOff } from 'lucide-react'
+import {
+  Bell,
+  Bookmark,
+  Download,
+  Flag,
+  ListVideo,
+  MoreVertical,
+  Share2,
+  ThumbsDown,
+  ThumbsUp,
+  VideoOff,
+} from 'lucide-react'
 import type { ReactionValue, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
 import { readStore, writeStore } from '@/lib/data/localStore'
+import { appUrl } from '@/lib/url'
 import { formatCompactNumber, formatSubscriberCount } from '@/lib/format'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { VideoPlayer } from '@/components/video/VideoPlayer'
 import { DescriptionBox } from '@/components/video/DescriptionBox'
-import { UpNextList } from '@/components/video/UpNextList'
+import { UpNextList, type RecommendationFilter } from '@/components/video/UpNextList'
 import { CommentsSection } from '@/features/comments/CommentsSection'
 import { PlaylistPicker } from '@/features/playlists/PlaylistPicker'
+import { ShareDialog } from '@/features/share/ShareDialog'
+import { DownloadDialog } from '@/features/videos/DownloadDialog'
 import { QueuePanel } from '@/features/queue/QueuePanel'
 import { clearQueue, getQueue, removeFromQueue } from '@/features/videos/prefs'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
+import { useClickOutside } from '@/hooks/useClickOutside'
+
+const CATEGORY_LABELS: Record<string, string> = {
+  all: 'All',
+  music: 'Music',
+  gaming: 'Gaming',
+  live: 'Live',
+  news: 'News',
+  sports: 'Sports',
+  learning: 'Learning',
+  comedy: 'Comedy',
+  podcasts: 'Podcasts',
+  cooking: 'Cooking',
+  travel: 'Travel',
+  tech: 'Technology',
+  fashion: 'Fashion',
+  science: 'Science',
+}
 
 interface ActionPillProps {
   label: string
@@ -33,7 +65,7 @@ function ActionPill({ label, icon, onClick, testId, pressed }: ActionPillProps) 
       onClick={onClick}
       data-testid={testId}
       aria-pressed={pressed}
-      className="bg-chip hover:bg-chip-hover text-text flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors"
+      className="bg-chip hover:bg-chip-hover text-text flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors"
     >
       {icon}
       <span>{label}</span>
@@ -43,7 +75,7 @@ function ActionPill({ label, icon, onClick, testId, pressed }: ActionPillProps) 
 
 function WatchSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1750px] animate-pulse xl:px-6 xl:pt-6" aria-busy="true" aria-label="Loading video">
+    <div className="mx-auto w-full max-w-[1750px] animate-pulse xl:px-4 xl:pt-5 2xl:px-6" aria-busy="true" aria-label="Loading video">
       <div className="flex flex-col xl:flex-row xl:gap-6">
         <div className="min-w-0 flex-1">
           <div className="skeleton aspect-video w-full bg-black xl:rounded-xl" />
@@ -57,7 +89,12 @@ function WatchSkeleton() {
             <div className="skeleton h-20 w-full rounded-xl" />
           </div>
         </div>
-        <div className="mt-6 w-full space-y-3 px-3 sm:px-0 xl:mt-0 xl:w-[402px] xl:shrink-0">
+        <div className="mt-6 w-full space-y-3 px-3 sm:px-0 xl:mt-0 xl:w-[390px] xl:shrink-0">
+          <div className="flex gap-2">
+            <div className="skeleton h-8 w-16 rounded-lg" />
+            <div className="skeleton h-8 w-28 rounded-lg" />
+            <div className="skeleton h-8 w-20 rounded-lg" />
+          </div>
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="flex gap-2">
               <div className="skeleton aspect-video w-[168px] shrink-0 rounded-lg" />
@@ -95,7 +132,14 @@ export function WatchPage() {
   const [subscribed, setSubscribed] = useState(false)
   const [saved, setSaved] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [recFilter, setRecFilter] = useState<RecommendationFilter>('all')
   const [queueVideos, setQueueVideos] = useState<VideoWithChannel[]>([])
+  const moreRef = useRef<HTMLDivElement>(null)
+  const closeMore = useCallback(() => setMoreOpen(false), [])
+  useClickOutside(moreRef, closeMore, moreOpen)
 
   const refreshQueue = useCallback(async () => {
     const ids = getQueue()
@@ -135,6 +179,10 @@ export function WatchPage() {
     setSubscribed(false)
     setSaved(false)
     setPickerOpen(false)
+    setShareOpen(false)
+    setDownloadOpen(false)
+    setMoreOpen(false)
+    setRecFilter('all')
 
     repository
       .getVideo(videoId)
@@ -149,10 +197,10 @@ export function WatchPage() {
         setVideo(found)
         setLoading(false)
         repository
-          .getRecommendedVideos(found.id, 12)
+          .getRecommendedVideos(found.id, 16)
           .then((list) => {
             if (cancelled) return
-            setRecommended(list)
+            setRecommended(list.filter((item) => !item.is_short))
             setRecLoading(false)
           })
           .catch(() => {
@@ -260,39 +308,56 @@ export function WatchPage() {
     }
   }
 
-  const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      showToast('Link copied to clipboard')
-    } catch {
-      showToast('Copy the page link from the address bar')
-    }
-  }
-
   const handleSave = () => {
-    if (!user) {
-      showToast('Sign in to save videos to a playlist')
-      return
-    }
+    setMoreOpen(false)
     if (!video) return
     setPickerOpen(true)
   }
 
-  const handleDownload = () => {
-    showToast('Downloads are not available yet. Mewtube streams videos and does not save files.')
+  const handleShare = () => {
+    setMoreOpen(false)
+    setShareOpen(true)
   }
 
-  const handlePlayerEnded = () => {
-    if (!autoplay || !video) return
+  const handleDownload = () => {
+    setMoreOpen(false)
+    setDownloadOpen(true)
+  }
+
+  const playNext = (showEmptyToast: boolean) => {
+    if (!video) return
     const nextQueued = getQueue().find((id) => id !== video.id)
     if (nextQueued) {
       removeFromQueue(nextQueued)
+      window.dispatchEvent(new Event('mewtube:queue-changed'))
       navigate(`/watch?v=${encodeURIComponent(nextQueued)}`)
       return
     }
-    const nextUp = recommended.find((item) => item.id !== video.id)
-    if (nextUp) navigate(`/watch?v=${encodeURIComponent(nextUp.id)}`)
+    const nextUp = recommended.find((item) => item.id !== video.id && !item.is_short)
+    if (nextUp) {
+      navigate(`/watch?v=${encodeURIComponent(nextUp.id)}`)
+      return
+    }
+    if (showEmptyToast) showToast('No next video in the queue or recommendations')
   }
+
+  const handlePlayerEnded = () => {
+    if (!autoplay) return
+    playNext(false)
+  }
+
+  const topicLabel = video
+    ? (CATEGORY_LABELS[video.category_id] ??
+      video.category_id.replace(/[-_]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()))
+    : 'This topic'
+
+  const filteredRecommended = useMemo(() => {
+    if (!video) return recommended
+    if (recFilter === 'channel') return recommended.filter((item) => item.channel_id === video.channel_id)
+    if (recFilter === 'related') return recommended.filter((item) => item.channel_id !== video.channel_id)
+    if (recFilter === 'topic') return recommended.filter((item) => item.category_id === video.category_id)
+    return recommended
+  }, [recommended, recFilter, video])
 
   if (loading) return <WatchSkeleton />
 
@@ -327,14 +392,14 @@ export function WatchPage() {
   }
 
   return (
-    <div data-testid="watch-page" className="mx-auto w-full max-w-[1750px] xl:px-6 xl:pt-6">
+    <div data-testid="watch-page" className="mx-auto w-full max-w-[1750px] xl:px-4 xl:pt-5 2xl:px-6">
       <div
         className={
           theater ? 'flex flex-col' : 'flex flex-col xl:flex-row xl:items-start xl:gap-6'
         }
       >
         {/* Main column */}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 xl:max-w-[1100px]">
           <VideoPlayer
             key={video.id}
             src={video.video_url}
@@ -343,35 +408,38 @@ export function WatchPage() {
             durationHint={video.duration_seconds}
             theater={theater}
             onToggleTheater={() => setTheater((value) => !value)}
+            autoplay={autoplay}
+            onAutoplayChange={handleAutoplayChange}
+            onNext={() => playNext(true)}
             onEnded={handlePlayerEnded}
           />
 
           <div className="px-3 pt-3 sm:px-0">
             <h1
               data-testid="watch-title"
-              className="text-text text-lg leading-6 font-bold sm:text-xl sm:leading-7"
+              className="text-text text-xl leading-7 font-bold"
             >
               {video.title}
             </h1>
 
             {/* Channel + actions */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 xl:flex-nowrap">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 xl:flex-none">
                 <Link
                   to={`/channel/${encodeURIComponent(video.channel_id)}`}
-                  className="flex min-w-0 items-center gap-3 rounded-xl"
+                  className="flex min-w-0 items-center gap-2.5 rounded-xl"
                 >
                   <Avatar src={video.channel.avatar_url} name={video.channel.name} size={40} />
-                  <span className="min-w-0">
+                  <span className="min-w-0 xl:max-w-[172px] 2xl:max-w-none">
                     <span className="text-text flex items-center gap-1 text-base leading-5 font-medium">
                       <span className="truncate">{video.channel.name}</span>
                       {video.channel.is_verified && <VerifiedBadge />}
                     </span>
                     <span
                       data-testid="channel-subscribers"
-                      className="text-text-secondary block text-xs leading-4"
+                      className="text-text-secondary block truncate text-xs leading-4"
                     >
-                      {formatSubscriberCount(video.channel.subscribers_count)}
+                      {video.channel.handle} • {formatSubscriberCount(video.channel.subscribers_count)}
                     </span>
                   </span>
                 </Link>
@@ -380,7 +448,7 @@ export function WatchPage() {
                   onClick={handleSubscribe}
                   aria-pressed={subscribed}
                   data-testid="subscribe-button"
-                  className={`ml-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
+                  className={`ml-0.5 flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors ${
                     subscribed
                       ? 'bg-chip text-text hover:bg-chip-hover'
                       : 'bg-text text-bg hover:opacity-90'
@@ -391,7 +459,7 @@ export function WatchPage() {
                 </button>
               </div>
 
-              <div className="no-scrollbar -mx-3 flex max-w-[calc(100%+24px)] items-center gap-2 overflow-x-auto px-3 sm:mx-0 sm:max-w-full sm:px-0">
+              <div className="no-scrollbar -mx-3 flex w-[calc(100%+24px)] items-center gap-1 overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:max-w-full sm:px-0">
                 <div className="bg-chip flex h-9 shrink-0 items-center rounded-full">
                   <button
                     type="button"
@@ -399,10 +467,10 @@ export function WatchPage() {
                     aria-pressed={reaction === 1}
                     aria-label={reaction === 1 ? 'Remove like' : 'Like'}
                     data-testid="like-button"
-                    className="hover:bg-chip-hover flex h-9 items-center gap-2 rounded-l-full pr-3 pl-4 text-sm font-medium transition-colors"
+                    className="hover:bg-chip-hover flex h-9 items-center gap-1 rounded-l-full pr-2 pl-2.5 text-sm font-medium transition-colors"
                   >
                     <ThumbsUp
-                      size={20}
+                      size={18}
                       aria-hidden="true"
                       className={reaction === 1 ? 'fill-current' : ''}
                     />
@@ -417,10 +485,10 @@ export function WatchPage() {
                     aria-pressed={reaction === -1}
                     aria-label={reaction === -1 ? 'Remove dislike' : 'Dislike'}
                     data-testid="dislike-button"
-                    className="hover:bg-chip-hover flex h-9 items-center rounded-r-full pr-4 pl-3 transition-colors"
+                    className="hover:bg-chip-hover flex h-9 items-center rounded-r-full pr-2.5 pl-1.5 transition-colors"
                   >
                     <ThumbsDown
-                      size={20}
+                      size={18}
                       aria-hidden="true"
                       className={reaction === -1 ? 'fill-current' : ''}
                     />
@@ -430,29 +498,97 @@ export function WatchPage() {
                 <ActionPill
                   label="Share"
                   testId="share-button"
-                  onClick={() => void handleShare()}
-                  icon={<Share2 size={20} aria-hidden="true" />}
+                  onClick={handleShare}
+                  icon={<Share2 size={18} aria-hidden="true" />}
                 />
                 <ActionPill
-                  label={saved ? 'Saved' : 'Save'}
+                  label="Save"
                   testId="save-button"
                   pressed={saved}
                   onClick={handleSave}
                   icon={
-                    <Bookmark size={20} aria-hidden="true" className={saved ? 'fill-current' : ''} />
+                    <Bookmark size={18} aria-hidden="true" className={saved ? 'fill-current' : ''} />
                   }
                 />
                 <ActionPill
                   label="Download"
                   testId="download-button"
                   onClick={handleDownload}
-                  icon={<Download size={20} aria-hidden="true" />}
+                  icon={<Download size={18} aria-hidden="true" />}
                 />
+
+                <div ref={moreRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    aria-label="More actions"
+                    title="More actions"
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
+                    data-testid="watch-more-button"
+                    onClick={() => setMoreOpen((value) => !value)}
+                    className="bg-chip hover:bg-chip-hover text-text flex size-9 items-center justify-center rounded-full transition-colors"
+                  >
+                    <MoreVertical size={18} aria-hidden="true" />
+                  </button>
+                  {moreOpen && (
+                    <div
+                      role="menu"
+                      aria-label="More actions"
+                      data-testid="watch-more-menu"
+                      className="bg-menu shadow-menu border-divider animate-pop-in absolute top-11 right-0 z-50 w-56 rounded-xl border py-1.5"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="watch-more-save"
+                        onClick={handleSave}
+                        className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-3 px-4 text-left text-sm"
+                      >
+                        <ListVideo size={20} aria-hidden="true" />
+                        Save to playlist
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="watch-more-share"
+                        onClick={handleShare}
+                        className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-3 px-4 text-left text-sm"
+                      >
+                        <Share2 size={20} aria-hidden="true" />
+                        Share
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="watch-more-download"
+                        onClick={handleDownload}
+                        className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-3 px-4 text-left text-sm"
+                      >
+                        <Download size={20} aria-hidden="true" />
+                        Download
+                      </button>
+                      <hr className="border-divider my-1.5" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="watch-more-report"
+                        onClick={() => {
+                          setMoreOpen(false)
+                          showToast('Report sent. Thanks for letting us know.')
+                        }}
+                        className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-3 px-4 text-left text-sm"
+                      >
+                        <Flag size={20} aria-hidden="true" />
+                        Report
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
             <div className="mt-3">
-              <DescriptionBox video={video} />
+              <DescriptionBox video={video} related={recommended.slice(0, 4)} />
             </div>
 
             <CommentsSection videoId={video.id} commentsCount={video.comments_count} />
@@ -462,7 +598,7 @@ export function WatchPage() {
         {/* Up next */}
         <aside
           className={`mt-6 min-w-0 px-3 sm:px-4 ${
-            theater ? 'xl:mt-6 xl:px-0' : 'xl:mt-0 xl:w-[402px] xl:shrink-0 xl:px-0'
+            theater ? 'xl:mt-6 xl:px-0' : 'xl:mt-0 xl:w-[390px] xl:shrink-0 xl:px-0'
           }`}
         >
           <QueuePanel
@@ -478,16 +614,19 @@ export function WatchPage() {
             }}
           />
           <UpNextList
-            videos={recommended}
+            videos={filteredRecommended}
             loading={recLoading}
             autoplay={autoplay}
             onAutoplayChange={handleAutoplayChange}
             columns={theater}
+            filter={recFilter}
+            onFilterChange={setRecFilter}
+            topicLabel={topicLabel}
           />
         </aside>
       </div>
 
-      {pickerOpen && user && (
+      {pickerOpen && (
         <PlaylistPicker
           open={pickerOpen}
           video={video}
@@ -495,6 +634,12 @@ export function WatchPage() {
           onWatchLaterChange={(next) => setSaved(next)}
         />
       )}
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={appUrl(`/watch?v=${encodeURIComponent(video.id)}`)}
+      />
+      <DownloadDialog open={downloadOpen} onClose={() => setDownloadOpen(false)} />
     </div>
   )
 }

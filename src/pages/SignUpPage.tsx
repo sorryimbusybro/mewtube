@@ -44,7 +44,7 @@ export function SignUpPage() {
         <div className="flex flex-col gap-3">
           <Link
             to={next}
-            className="bg-link flex h-11 items-center justify-center rounded-full text-sm font-medium text-white hover:opacity-90"
+            className="bg-link text-bg flex h-11 items-center justify-center rounded-full text-sm font-medium hover:opacity-90"
           >
             Continue to Mewtube
           </Link>
@@ -225,7 +225,7 @@ export function SignUpPage() {
             <p
               role="alert"
               data-testid="auth-error"
-              className="border-accent/40 bg-accent/10 text-accent rounded-lg border px-3 py-2 text-sm"
+              className="text-accent text-sm"
             >
               {error}
             </p>
@@ -243,7 +243,7 @@ export function SignUpPage() {
               type="submit"
               disabled={busy}
               data-testid="auth-submit-button"
-              className="bg-link flex h-11 items-center justify-center rounded-full px-7 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+              className="bg-link text-bg flex h-11 items-center justify-center rounded-full px-7 text-sm font-medium hover:opacity-90 disabled:opacity-60"
             >
               {busy ? 'Creating…' : 'Create account'}
             </button>

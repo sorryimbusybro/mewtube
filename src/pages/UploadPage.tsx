@@ -94,7 +94,7 @@ export function UploadPage() {
             <div className="flex flex-wrap justify-center gap-2">
               <Link
                 to="/signin?next=%2Fupload"
-                className="bg-link inline-flex h-10 items-center rounded-full px-5 text-sm font-medium text-white hover:opacity-90"
+                className="text-link border-link hover:bg-link/10 inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium"
               >
                 Sign in to upload
               </Link>
@@ -371,7 +371,7 @@ export function UploadPage() {
             type="submit"
             disabled={busy}
             data-testid="upload-publish-button"
-            className="bg-link h-10 rounded-full px-5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+            className="bg-link text-bg h-10 rounded-full px-5 text-sm font-medium hover:opacity-90 disabled:opacity-60"
           >
             {busy ? 'Publishing…' : 'Publish'}
           </button>

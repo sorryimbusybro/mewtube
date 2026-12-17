@@ -41,9 +41,9 @@ main.tsx
 | --- | --- | --- |
 | `/` | `HomePage` | Live: sticky 56px category/topic chip bar + width-driven auto-fill video grid (shorts excluded). The active chip is local state, not in the URL. Category chips filter by `category_id`; topic chips match title, description and tags. |
 | `/results?search_query=...` | `ResultsPage` | Live: filter chips (All, Videos, Shorts, Channels, Playlists) and sort chips (Newest, Popular); 1100px video rows, Shorts cards, channel rows with Subscribe, playlist rows, summaries and query-specific empty states. Empty query shows a prompt. |
-| `/watch?v=ID` | `WatchPage` | Live: player, info, actions, Save picker, queue panel, description, comments (sort, likes, replies), Up next. Missing id shows "This video isn't available". |
-| `/shorts`, `/shorts/:id` | `ShortsPage` | Live: vertical scroll-snap player with up/down arrows, like, comment link and share. |
-| `/channel/:channelId`, `/@handle` | `ChannelPage` / `HandleRoutePage` | Live: banner, avatar, Subscribe, tabs Home / Videos / Shorts (if any) / About. |
+| `/watch?v=ID` | `WatchPage` | Live: YouTube-style two-column watch page with the custom player (center play, next, hover volume slider, settings popup with Autoplay/speed/quality/captions, miniplayer, theater, fullscreen), action pills, Share/Save/Download dialogs, description box with related strip, comments and filtered Up next. Missing id shows "This video isn't available". |
+| `/shorts`, `/shorts/:id` | `ShortsPage` | Live: all slides mounted with preloaded scroll-snap video, no refetch on swipe and URL updates without remounting; keyboard Up/Down, desktop arrows, touch swipe, progress line, like/dislike, comments, mute and share. |
+| `/channel/:channelId`, `/@handle` | `ChannelPage` / `HandleRoutePage` | Live: banner with neutral grey fallback, 80px/160px avatar, name/handle/subscribers/video count, Subscribe/Join/Bell, tabs Home / Videos / Shorts / Live / Playlists / Community / About. |
 | `/upload` | `UploadPage` | Live: file or URL source, metadata, thumbnail, visibility. Signed out shows links to `/signin` and `/signup` with `?next=/upload`. |
 | `/signin`, `/signup` | `SignInPage`, `SignUpPage` | Live: YouTube-style auth card. Demo sign in, email/password sign in, account creation, Supabase confirmation screen with resend, `?next=` redirect. Signed-in users see a continue/settings/sign-out card. |
 | `/settings` | `SettingsPage` | Live: account profile edit, appearance (dark/light), playback defaults, notification preferences, Supabase connection state, reset demo data. |
@@ -103,7 +103,8 @@ Page / feature hook
 - Catalog: `DEMO_VIDEOS` joined with `DEMO_CHANNELS`, plus uploaded videos from `mewtube:demo:videos`. Like/dislike deltas from `mewtube:demo:videoDeltas` are applied; comment counts add user comments.
 - Search: case-insensitive, every whitespace-separated term must appear in title, description, tags, channel name or category.
 - `listChannels(text?)`: case-insensitive match over name, handle and description, sorted by subscriber count (highest first). Used by the Channels results filter; the sidebar resolves subscribed channels with `getSubscribedChannelIds` + `getChannel`.
-- Recommendations: same category first (by views), then the rest by views, never the current video.
+- Recommendations: same category first (by views), then the rest by views, never the current video and never a Short. The watch page also filters Shorts out defensively so Up next only shows horizontal cards.
+- Channel banners: `DEMO_CHANNELS` have `banner_url: null`; `ChannelPage` renders a neutral token gradient fallback instead of random bright photos (a real banner image gets a dark overlay gradient).
 - User state is stored per user id (`demo-user-0001` for the demo viewer, `demo-<email>` for email sign-ins).
 - `toggleWatchLater` prepends the video id and returns the new state. System playlists use ids `WL` (Watch later) and `LL` (Liked videos); their items are derived from watch later and liked video ids.
 - `recordWatchHistory` keeps one entry per video (max 100), newest first, with a snapshot of the video.
@@ -208,7 +209,7 @@ Storage buckets (`supabase/storage.sql`): `avatars` (2 MB images), `thumbnails` 
 
 ## 7. Demo seed data and `seed.sql`
 
-`src/data/demo.ts` is the source of truth for demo mode: 14 categories (ordered for the home chips; the `tech` id displays as "Technology"), 10 channels, 29 videos + 5 Shorts, 16 comments, 11 seeded notifications (10 unread, so the header badge shows `9+`), and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
+`src/data/demo.ts` is the source of truth for demo mode: 14 categories (ordered for the home chips; the `tech` id displays as "Technology"), 10 channels, 29 videos + 5 Shorts, 18 comments (two are replies on the first video), 11 seeded notifications (10 unread, so the header badge shows `9+`), and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
 
 Run `npm run seed:generate` after changing demo data. Seeded channels and comments have `owner_id` / `author_id` set to `null` because they are not auth users.
 
@@ -222,8 +223,7 @@ Run `npm run seed:generate` after changing demo data. Seeded channels and commen
 
 ## 9. Still open
 
-- **UI clone piece 2:** watch page, Shorts and channel pages.
-- **UI clone piece 3:** upload and the remaining pages, final QA, optional Supabase setup.
+- **UI clone piece 3:** upload and the remaining pages, final QA, optional Supabase setup. (UI clone piece 2 — Shorts, chips/buttons, watch page and channel pages — is done.)
 - **PWA service worker, offline shell, accessibility and performance pass.**
 - Forgot-password / reset-password flow, avatar file upload to the `avatars` bucket, and profile bio editing.
 - Captions and video quality are placeholders; download is intentionally not implemented.

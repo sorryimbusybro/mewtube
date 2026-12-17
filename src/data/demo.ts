@@ -34,10 +34,6 @@ function avatar(seed: string): string {
   return `https://picsum.photos/seed/mewtube-avatar-${seed}/128/128`
 }
 
-function banner(seed: string): string {
-  return `https://picsum.photos/seed/mewtube-banner-${seed}/1600/300`
-}
-
 /** Verified working public sample MP4s. Reused across videos where needed. */
 export const SAMPLE_SOURCES = {
   bbbFull: 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4',
@@ -207,7 +203,8 @@ const channelSeeds: ChannelSeed[] = [
 export const DEMO_CHANNELS: Channel[] = channelSeeds.map((c) => ({
   ...c,
   avatar_url: avatar(c.id.replace('ch-', '')),
-  banner_url: banner(c.id.replace('ch-', '')),
+  // Neutral grey CSS fallback on channel pages; no random bright banner photos.
+  banner_url: null,
 }))
 
 const channelById = new Map(DEMO_CHANNELS.map((c) => [c.id, c]))
@@ -956,6 +953,30 @@ export const DEMO_COMMENTS: Comment[] = [
     77,
     'ana',
   ),
+  {
+    ...comment(
+      'cmt-0017',
+      'mqBBBFull01',
+      '@StudioNimbus',
+      'The butterfly shot took three weeks to paint by hand. Glad it still lands!',
+      11,
+      86,
+      'studionimbus',
+    ),
+    parent_id: 'cmt-0001',
+  },
+  {
+    ...comment(
+      'cmt-0018',
+      'mqBBBFull01',
+      '@MiaDraws',
+      'You can tell. The colours are so warm.',
+      10,
+      24,
+      'mia',
+    ),
+    parent_id: 'cmt-0001',
+  },
 ]
 
 /* ---------------------------------- Notifications ---------------------------------- */

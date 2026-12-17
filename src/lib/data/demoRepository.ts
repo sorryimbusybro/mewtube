@@ -235,7 +235,9 @@ export class DemoRepository implements AppRepository {
   async getRecommendedVideos(videoId: string, limit = 12): Promise<VideoWithChannel[]> {
     await wait()
     const current = this.findVideo(videoId)
-    const others = this.allVideos().filter((v) => v.id !== videoId && isPublic(v))
+    const others = this.allVideos().filter(
+      (v) => v.id !== videoId && isPublic(v) && !v.is_short,
+    )
     const sameCategory = others
       .filter((v) => current && v.category_id === current.category_id)
       .sort((a, b) => b.views_count - a.views_count)

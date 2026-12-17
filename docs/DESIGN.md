@@ -26,7 +26,7 @@ Mewtube follows YouTube's visual language closely: dark UI by default, dense inf
 | `--divider` | `rgba(255,255,255,0.15)` | `border-divider`, `bg-divider` | Dividers, hairlines |
 | `--accent` | `#ff0033` | `bg-accent`, `text-accent` | Mewtube red: logo, progress bar, notification badge, active tab underline |
 | `--accent-hover` | `#d4002a` | `bg-accent-hover` | Pressed red |
-| `--link` | `#3ea6ff` | `text-link`, `bg-link` | Links, Sign in button, hashtags, focus ring |
+| `--link` | `#3ea6ff` | `text-link`, `bg-link` | Links, signed-in accents, outlined Sign in button, hashtags, blue dialog text buttons, focus ring, checked checkboxes, toggles |
 | `--search-bg` | `#121212` | `bg-search` | Search input background |
 | `--search-border` | `#303030` | `border-search-border` | Search input and submit button border |
 | `--search-button` | `#222222` | `bg-search-button` | Attached search submit button |
@@ -53,7 +53,7 @@ Mewtube follows YouTube's visual language closely: dark UI by default, dense inf
 | `--border` | `#d9d9d9` |
 | `--divider` | `rgba(0,0,0,0.12)` |
 | `--accent` / `--accent-hover` | `#ff0033` / `#d4002a` |
-| `--link` | `#065fd4` |
+| `--link` | `#065fd4` (blue accents, text buttons, outlined Sign in) |
 | `--search-bg` | `#ffffff` |
 | `--search-border` / `--search-button` / `--search-button-hover` | `#cccccc` / `#f8f8f8` / `#f0f0f0` |
 | `--skeleton` / `--skeleton-shine` | `#e5e5e5` / `#f5f5f5` |
@@ -119,11 +119,14 @@ Numbers (durations, counts, times) use `tabular-nums` so they do not jitter.
 | Video card | thumbnail 16:9 `rounded-xl`; below: `mt-3`, 36px avatar, 12px gap, 36px menu trigger at the top right of the title |
 | Results page | max width 1100px, 16px gutters; rows gap 16px; desktop thumbnail 360px wide (16:9) + 16px gap; channel avatar 136px desktop / 80px phone |
 | Card overflow menu | 256px (`w-64`), `rounded-xl`, `bg-menu` #282828, `py-1.5`; each row 40px (`h-10`), `px-4`, 20px icon, 16px gap |
-| Watch page | max width 1750px; below `xl` single column; at `xl` (1280px+) main column + 402px Up next column with 24px gap; page padding `xl:px-6 xl:pt-6` |
-| Player controls | bottom gradient `pt-14`, progress hit area 16px tall (bar 4px, 5px on hover), control buttons 36px (40px sm+), settings menu 256px wide above the gear |
-| Description box | `rounded-xl bg-chip p-3 text-sm leading-5` |
-| Comments | 40px avatars, textarea with bottom border, 20px gap between comments |
-| Up next item | 160px (168px sm+) thumbnail, 8px gap, 2-line title |
+| Watch page | max width 1750px; below `xl` single column; at `xl` (1280px+) main column (player up to 1100px) + 390px Up next column with 24px gap; page padding `xl:px-4 xl:pt-5 2xl:px-6` |
+| Player controls | bottom gradient `pt-14`, progress hit area 16px tall (bar 3px, 5px on hover; buffered white/45, played accent red, scrubber dot), control buttons 36px (40px sm+), time `text-xs sm:text-[13px]`, volume hover slider 56px track with white fill and round thumb, settings popup 288px wide height-clamped inside the player on desktop and a fixed bottom sheet (above the bottom nav) on phones |
+| Watch action pills | 36px tall (`h-9`), `rounded-full`, `bg-chip` (#272727 dark / #f2f2f2 light), `text-sm font-medium`, 18px icons; Like|Dislike joined pill with divider; one row with the channel at 1440px, sideways scroll on phones |
+| Description box | `rounded-xl bg-chip p-3 text-sm leading-5`, `...more` toggle, blue `text-link` hashtags, related strip with 12px rounded thumbnails |
+| Comments | 40px avatars, @handle + age, Like/Dislike, Reply, three-dot menu, underline add-comment input, blue text submit/reply buttons, expandable one-level replies |
+| Up next item | 168px thumbnail (16:9, rounded-lg), 8px gap, 2-line title, channel, views + time, three-dot menu; filter chips All / From the channel / Related / current topic |
+| Dialogs | `bg-menu` rounded-xl border, max width 400-460px, dim `bg-black/60` backdrop, header + close, scrollable body, right-aligned footer with neutral Cancel and blue text primary |
+| Channel page | banner 16:9 rounded-xl on phones / 6.2:1 rounded-2xl on desktop; avatar 80px / 160px overlapping the banner; name 28px / 36px bold; buttons 36px pills; tabs 48px tall with 2px underline active |
 | Auth page card | max width 460px, `rounded-3xl`, `p-5 sm:p-8`, centered in the content area; inputs 48px tall |
 | Account popover | 300px wide, `rounded-xl`, `p-2`, 10px below the trigger, right-aligned |
 | Settings sections | max width 768px, stacked cards `rounded-2xl` with `p-4 sm:p-6` |
@@ -177,11 +180,13 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 - No image zoom or layout shift on hover.
 
 ### Video player (`components/video/VideoPlayer.tsx`)
-- HTML5 `<video>` with `preload="metadata"`, `playsInline`, custom controls.
-- Top-level overlays: buffering spinner, center Play/Replay button when paused/ended, seek flash pill ("+10 seconds"), captions placeholder, error overlay with "Try again".
-- Bottom gradient: progress bar (buffered in white/45, played in accent red, thumb appears on hover, time tooltip follows the pointer), then the controls row: Play/Pause, volume (mute button + slider that expands on hover/focus), `current / total`, spacer, CC toggle, settings, theater (xl+), fullscreen.
-- Settings menu: playback speed (0.25x-2x, 8 buttons, active is white), Subtitles/CC toggle, read-only "Quality: 720p HD (sample)".
-- Auto-hide: controls hide after 2.8s while playing without pointer movement; they reappear on mouse move, touch, pause, end, focus, or when the settings menu is open.
+- HTML5 `<video>` with `preload="metadata"`, `playsInline`, custom controls, always-dark chrome in both themes.
+- Top-level overlays: buffering spinner, center Play/Replay button (56px phone / 68px desktop) when paused/ended, seek flash pill ("+10 seconds"), captions placeholder, error overlay with "Try again".
+- Bottom gradient: progress bar (buffered white/45, played accent red, round scrubber dot on hover/focus, time tooltip follows the pointer), then the controls row: Play/Pause, Next, volume (mute button + slider that expands on hover/focus on desktop, hidden on phones), `0:12 / 3:45` time, spacer, CC toggle, settings, miniplayer (sm+), theater (xl+), fullscreen.
+- Settings popup: Autoplay switch (`player-settings-autoplay`), playback speed list 0.25x-2x (`player-speed-<rate>`, active row check), quality list Auto/1080p/720p/480p/360p (`player-quality-<id>`), Subtitles/CC (`player-settings-captions`). Height is clamped to stay inside the player/viewport on desktop; on phones it is a fixed bottom sheet above the bottom nav. Closes on Escape, outside click or the gear.
+- Auto-hide: controls hide after 2.8s while playing without pointer movement; they reappear on mouse move, touch, pause, end, keyboard focus or when the settings menu is open. Hidden controls do not intercept clicks.
+- Miniplayer detaches the player to a 400px fixed card; theater callback is owned by `WatchPage`.
+- `onNext` plays the queue or next recommendation; `onEnded` is handled by `WatchPage` for autoplay.
 - Duration comes from the video metadata; `durationHint` is shown until it loads.
 - Keyboard shortcuts (ignored while typing in inputs, textareas, selects or contenteditable, and when Ctrl/Cmd/Alt is held):
 
@@ -199,12 +204,13 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 - The theater toggle callback is owned by `WatchPage` (`theater` state); the layout switch happens there.
 
 ### Watch page (`pages/WatchPage.tsx`)
-- Info column: title, channel row (40px avatar, name + verified, subscriber count, Subscribe/Subscribed button), actions row (like/dislike pill with count, Share, Save, Download), description box, comments.
-- Like/dislike updates optimistically; signed out shows the toast "Sign in to like videos". Subscribe, Save and comments follow the same pattern.
-- Share copies the page URL with the Clipboard API. Download shows "Downloads are not available yet".
-- Description box: first lines are views, age and up to 3 hashtags; collapsed to 2 lines with "Show more". Short descriptions (<= 150 chars and no tags) are always expanded. Expanded adds the publish date and category.
-- Comments: "N Comments" heading, "Sort by" button (toast), add-comment input (signed out: "Sign in to add a comment…"), list with avatar, name, age, text and like/dislike/Reply placeholders.
-- Up next: heading + Autoplay switch (persisted in `mewtube:ui:autoplay`), compact items with menu button on hover.
+- Two columns at `xl`: player + info on the left, 390px Up next on the right with a 24px gap. Title is 20px bold.
+- Channel/actions row: 40px avatar, name + verified, `@handle • subscribers`, Subscribe/Subscribed (solid white/black vs grey chip), then the joined Like|Dislike pill with count, Share, Save, Download and a three-dot More menu. On phones the action pills scroll sideways under the channel row.
+- Save opens `PlaylistPicker` (checkbox list; signed out shows a sign-in prompt); Share opens `ShareDialog` (link, copy, share targets); Download opens `DownloadDialog` (quality rows and availability note). All use the shared rounded `Dialog`, close on Escape/backdrop, use neutral Cancel and blue text primary buttons.
+- Like/dislike updates optimistically with rollback and a filled thumb when active; signed out shows toast "Sign in to like videos". Subscribe, comments and Save follow the same pattern.
+- Description box: `bg-chip` rounded-xl, views + age + blue hashtags, collapsed 2 lines with `...more`, expanded publish date/category, plus a horizontal related strip when recommendations exist.
+- Comments: `N Comments` + sort chip menu (Top / Newest), signed-in underline input, each comment shows 40px avatar, `@handle`, time, text, Like/Dislike counts, Reply, three-dot menu (Copy link / Report), replies toggle ("N replies" / "Hide replies") and a working reply composer.
+- Up next: filter chips All / From the channel / Related / current topic (`up-next-chip-*`), heading + Autoplay switch (persisted in `mewtube:ui:autoplay`), horizontal recommendation cards (168px thumbnail, menu button). Shorts are excluded from recommendations.
 
 ### Auth pages (`pages/SignInPage.tsx`, `pages/SignUpPage.tsx`, `features/auth/AuthCard.tsx`)
 - Centered `rounded-3xl` card with the Mewtube logo, title, subtitle, then the form. Inputs are 48px tall with a blue focus ring; password inputs have a show/hide eye button.
@@ -218,7 +224,7 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 
 ### Settings page (`pages/SettingsPage.tsx`)
 - Stacked cards: Account (avatar, name, email, display name + avatar URL inputs with Save profile, Sign out, link to Your page; signed-out state shows Sign in / Create account), Appearance (Dark/Light radio cards), Playback (autoplay switch, default speed select), Notifications (three switches), Supabase connection (status pill, data mode, project host, sign-in method, env var state, setup steps in demo mode), and Demo data (Reset demo data with a confirm dialog).
-- Toggles are 44x24px pills with `role="switch"`; active theme card uses a blue border and check mark. Changes save immediately and show a toast where useful.
+- Toggles are 44x24px pills with `role="switch"` and blue `bg-link` when on; the active theme card uses a neutral border + `bg-chip` and text-colored check mark. Reset demo data and error states use neutral/text buttons instead of red fills. Changes save immediately and show a toast where useful.
 
 ### Toasts (`features/toast/ToastProvider.tsx`)
 Single bottom-center snackbar (`bg-text text-bg`), auto-dismiss after 2.6s, `role="status"`, `data-testid="toast"`. Use `useToast().showToast(message)`.
@@ -235,7 +241,7 @@ Single bottom-center snackbar (`bg-text text-bg`), auto-dismiss after 2.6s, `rol
 - Empty results and empty tabs show `EmptyState` with the query in the title. Loading shows row/card/channel/playlist skeletons.
 
 ### Playlist picker (`features/playlists/PlaylistPicker.tsx`)
-Centered dialog (`playlist-picker`) titled "Save video to…" with a Watch later toggle (`picker-watch-later`), one row per custom playlist (`picker-playlist-row`), and a create-new field (`picker-new-playlist-input`, `picker-create-playlist`). The dialog closes on Escape, backdrop click or outside click.
+Centered `Dialog` (`playlist-picker`) titled "Save video to…" with checkbox rows: Watch later (`picker-watch-later`) and one row per custom playlist (`picker-playlist-row`), plus a create-new field (`picker-new-playlist-input`, `picker-create-playlist`) and Cancel / Done footer buttons (`picker-cancel`, `picker-done`). Checked boxes are blue (`bg-link text-bg`). Signed-out users see "Sign in to save videos to a playlist" with Cancel / Sign in (`picker-sign-in`). Escape and backdrop close it.
 
 ### Queue panel (`features/queue/QueuePanel.tsx`)
 Card below the player (`queue-panel`) listing queued videos (`queue-item`) with remove (`queue-remove`) and Clear queue (`queue-clear`). Hidden when the queue has no other videos.
@@ -275,10 +281,13 @@ Centered: 80px circular chip with an icon, title (20-24px medium), optional desc
 | `video-menu`, `video-menu-button`, `menu-save-watch-later`, `menu-save-playlist`, `menu-share`, `menu-not-interested`, `menu-dont-recommend`, `menu-report` | Card overflow menu |
 | `results-page`, `results-summary`, `results-loading`, `search-filters`, `search-filter-<all\|videos\|shorts\|channels\|playlists>`, `search-sort-<newest\|views>`, `video-results`, `video-row`, `video-row-title`, `short-result-card`, `shorts-results`, `channel-results`, `channel-result-row`, `search-channel-subscribe`, `playlist-results`, `playlist-result-row` | Results page |
 | `empty-state`, `toast`, `coming-soon-page` | Shared |
-| `watch-page`, `watch-title`, `channel-subscribers`, `subscribe-button`, `like-button`, `like-count`, `dislike-button`, `share-button`, `save-button`, `download-button`, `description-box`, `description-text`, `description-toggle` | Watch page |
-| `video-player`, `video-element`, `player-controls`, `player-center-play`, `player-play-toggle`, `player-progress`, `player-progress-played`, `player-mute`, `player-volume`, `player-time`, `player-cc`, `player-settings`, `player-settings-menu`, `player-speed-<rate>`, `player-settings-captions`, `player-theater`, `player-fullscreen`, `captions-placeholder` | Video player |
-| `up-next`, `up-next-item`, `autoplay-toggle` | Up next |
-| `comments-section`, `add-comment-trigger`, `add-comment-input`, `add-comment-submit`, `comment` | Comments |
+| `watch-page`, `watch-title`, `channel-subscribers`, `subscribe-button`, `like-button`, `like-count`, `dislike-button`, `share-button`, `save-button`, `download-button`, `watch-more-button`, `watch-more-menu`, `description-box`, `description-text`, `description-toggle`, `description-hashtags`, `description-related-strip` | Watch page |
+| `video-player`, `video-element`, `player-controls`, `player-center-play`, `player-play-toggle`, `player-next`, `player-progress`, `player-progress-buffered`, `player-progress-played`, `player-progress-thumb`, `player-mute`, `player-volume`, `player-volume-fill`, `player-time`, `player-cc`, `player-settings`, `player-settings-menu`, `player-settings-autoplay`, `player-speed-<rate>`, `player-quality-<id>`, `player-settings-captions`, `player-miniplayer`, `player-theater`, `player-fullscreen`, `captions-placeholder` | Video player |
+| `up-next`, `up-next-chips`, `up-next-chip-<all\|channel\|related\|topic>`, `up-next-item`, `up-next-empty`, `autoplay-toggle` | Up next |
+| `comments-section`, `comment-sort-button`, `comment-sort-menu`, `comment-sort-<top\|newest>`, `add-comment-trigger`, `add-comment-input`, `add-comment-submit`, `comment`, `comment-reply`, `comment-reply-button`, `comment-reply-input`, `comment-reply-submit`, `comment-replies-toggle`, `comment-menu-button`, `comment-menu` | Comments |
+| `share-dialog`, `share-link-input`, `share-copy-button`, `share-dialog-cancel`, `share-dialog-close`, `download-dialog`, `download-dialog-cancel`, `download-dialog-ok`, `playlist-picker`, `picker-watch-later`, `picker-playlist-row`, `picker-new-playlist-input`, `picker-create-playlist`, `picker-cancel`, `picker-done`, `picker-sign-in` | Dialogs |
+| `channel-page`, `channel-handle`, `channel-subscribers-count`, `channel-subscribe-button`, `channel-join-button`, `channel-bell-button`, `channel-links-button`, `channel-tab-<home\|videos\|shorts\|live\|playlists\|community\|about>`, `channel-home-tab`, `channel-featured-link` | Channel page |
+| `shorts-page`, `shorts-scroller`, `short-slide`, `short-video`, `short-progress`, `short-play-overlay`, `shorts-like`, `shorts-dislike`, `shorts-comments`, `shorts-share`, `shorts-mute`, `shorts-up`, `shorts-down` | Shorts |
 
 ## 10. Logo usage
 

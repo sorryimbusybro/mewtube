@@ -82,7 +82,7 @@ export function YouPage() {
             <div className="flex flex-wrap justify-center gap-2">
               <Link
                 to="/signin?next=%2Ffeed%2Fyou"
-                className="bg-link inline-flex h-10 items-center rounded-full px-5 text-sm font-medium text-white hover:opacity-90"
+                className="text-link border-link hover:bg-link/10 inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium"
               >
                 Sign in
               </Link>

@@ -49,7 +49,7 @@ export function SignInPage() {
           <Link
             to={next}
             data-testid="signin-continue-button"
-            className="bg-link flex h-11 items-center justify-center rounded-full text-sm font-medium text-white hover:opacity-90"
+            className="bg-link text-bg flex h-11 items-center justify-center rounded-full text-sm font-medium hover:opacity-90"
           >
             Continue to Mewtube
           </Link>
@@ -180,7 +180,7 @@ export function SignInPage() {
             <p
               role="alert"
               data-testid="auth-error"
-              className="border-accent/40 bg-accent/10 text-accent rounded-lg border px-3 py-2 text-sm"
+              className="text-accent text-sm"
             >
               {error}
             </p>
@@ -198,7 +198,7 @@ export function SignInPage() {
               type="submit"
               disabled={busy}
               data-testid="auth-submit-button"
-              className="bg-link flex h-11 items-center justify-center rounded-full px-7 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+              className="bg-link text-bg flex h-11 items-center justify-center rounded-full px-7 text-sm font-medium hover:opacity-90 disabled:opacity-60"
             >
               {busy ? 'Signing in…' : 'Sign in'}
             </button>

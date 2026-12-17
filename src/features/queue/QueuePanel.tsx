@@ -17,7 +17,7 @@ export function QueuePanel({ videos, currentId, onRemove, onClear }: QueuePanelP
     <section
       aria-label="Queue"
       data-testid="queue-panel"
-      className="border-divider bg-elevated mb-4 rounded-xl border p-2"
+      className="bg-chip mb-4 rounded-xl p-2"
     >
       <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
         <h2 className="text-text flex items-center gap-2 text-sm font-medium">

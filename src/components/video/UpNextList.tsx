@@ -6,6 +6,8 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { getHiddenVideoIds } from '@/features/videos/prefs'
 import { VideoMenu } from './VideoMenu'
 
+export type RecommendationFilter = 'all' | 'channel' | 'related' | 'topic'
+
 interface UpNextListProps {
   videos: VideoWithChannel[]
   loading?: boolean
@@ -13,6 +15,10 @@ interface UpNextListProps {
   onAutoplayChange: (value: boolean) => void
   /** Two-column layout used in theater mode on wide screens. */
   columns?: boolean
+  filter?: RecommendationFilter
+  onFilterChange?: (filter: RecommendationFilter) => void
+  /** Current video topic label for the fourth chip (for example "Music"). */
+  topicLabel?: string
 }
 
 export function UpNextItem({ video }: { video: VideoWithChannel }) {
@@ -69,16 +75,53 @@ function UpNextSkeleton() {
   )
 }
 
-/** "Up next" recommendations with the autoplay switch. */
+/** Watch-page recommendations: filter chips, Up next header and horizontal cards. */
 export function UpNextList({
   videos,
   loading = false,
   autoplay,
   onAutoplayChange,
   columns = false,
+  filter = 'all',
+  onFilterChange,
+  topicLabel = 'This topic',
 }: UpNextListProps) {
+  const chips: { id: RecommendationFilter; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'channel', label: 'From the channel' },
+    { id: 'related', label: 'Related' },
+    { id: 'topic', label: topicLabel },
+  ]
+
   return (
     <section aria-label="Up next" data-testid="up-next" className="min-w-0">
+      {onFilterChange && (
+        <div
+          role="tablist"
+          aria-label="Recommendation filters"
+          data-testid="up-next-chips"
+          className="no-scrollbar -mx-3 mb-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0"
+        >
+          {chips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === chip.id}
+              data-testid={`up-next-chip-${chip.id}`}
+              onClick={() => onFilterChange(chip.id)}
+              className={`h-8 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors ${
+                filter === chip.id
+                  ? 'bg-chip-active text-chip-active-text'
+                  : 'bg-chip text-text hover:bg-chip-hover'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mb-2 flex items-center justify-between gap-4">
         <h2 className="text-text text-base font-medium">Up next</h2>
         <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -96,7 +139,7 @@ export function UpNextList({
           >
             <span
               aria-hidden="true"
-              className={`bg-text absolute top-1/2 left-0 size-4 -translate-y-1/2 rounded-full shadow transition-transform duration-150 ${
+              className={`absolute top-1/2 left-0 size-4 -translate-y-1/2 rounded-full bg-white shadow transition-transform duration-150 ${
                 autoplay ? 'translate-x-[18px]' : 'translate-x-0.5'
               }`}
             />
@@ -104,11 +147,23 @@ export function UpNextList({
         </label>
       </div>
 
-      <div className={columns ? 'grid gap-x-4 sm:grid-cols-2' : 'flex flex-col'}>
-        {loading
-          ? Array.from({ length: 8 }, (_, index) => <UpNextSkeleton key={index} />)
-          : videos.map((video) => <UpNextItem key={video.id} video={video} />)}
-      </div>
+      {loading ? (
+        <div className="flex flex-col">
+          {Array.from({ length: 8 }, (_, index) => (
+            <UpNextSkeleton key={index} />
+          ))}
+        </div>
+      ) : videos.length === 0 ? (
+        <p data-testid="up-next-empty" className="text-text-secondary px-2 py-6 text-sm">
+          No recommendations in this filter.
+        </p>
+      ) : (
+        <div className={columns ? 'grid gap-x-4 sm:grid-cols-2' : 'flex flex-col'}>
+          {videos.map((video) => (
+            <UpNextItem key={video.id} video={video} />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

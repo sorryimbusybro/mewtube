@@ -81,7 +81,7 @@ function PlaylistDialog({ mode, initialTitle = '', initialVisibility = 'private'
             type="submit"
             disabled={busy || !title.trim()}
             data-testid="playlist-dialog-submit"
-            className="bg-link h-9 rounded-full px-4 text-sm font-medium text-white disabled:opacity-50"
+            className="text-link hover:bg-link/10 h-9 rounded-full px-4 text-sm font-medium disabled:opacity-50"
           >
             {busy ? 'Saving…' : mode === 'create' ? 'Create' : 'Save'}
           </button>
@@ -309,7 +309,7 @@ export function PlaylistsPage() {
                 type="button"
                 data-testid="playlist-delete-confirm"
                 onClick={() => void remove(deleting)}
-                className="bg-accent h-9 rounded-full px-4 text-sm font-medium text-white hover:bg-accent-hover"
+                className="text-link hover:bg-link/10 h-9 rounded-full px-4 text-sm font-medium"
               >
                 Delete
               </button>

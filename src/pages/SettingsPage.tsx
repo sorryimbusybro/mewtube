@@ -294,7 +294,7 @@ export function SettingsPage() {
                     type="submit"
                     disabled={savingProfile}
                     data-testid="settings-save-profile"
-                    className="bg-link flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+                    className="bg-link text-bg flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium hover:opacity-90 disabled:opacity-60"
                   >
                     <Check size={18} aria-hidden="true" />
                     {savingProfile ? 'Saving…' : 'Save profile'}
@@ -312,7 +312,7 @@ export function SettingsPage() {
                 <Link
                   to="/signin"
                   data-testid="settings-sign-in-link"
-                  className="bg-link flex h-10 items-center justify-center rounded-full px-5 text-sm font-medium text-white hover:opacity-90"
+                  className="text-link border-link hover:bg-link/10 flex h-10 items-center justify-center rounded-full border px-5 text-sm font-medium"
                 >
                   Sign in
                 </Link>
@@ -352,7 +352,7 @@ export function SettingsPage() {
                   onClick={() => handleTheme(option.id)}
                   className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
                     active
-                      ? 'border-link bg-link/10'
+                      ? 'border-text bg-chip'
                       : 'border-border hover:bg-hover'
                   }`}
                 >
@@ -367,7 +367,7 @@ export function SettingsPage() {
                     <span className="text-text block text-sm font-medium">{option.label}</span>
                     <span className="text-text-secondary block text-xs">{option.hint}</span>
                   </span>
-                  {active && <Check size={18} className="text-link shrink-0" aria-hidden="true" />}
+                  {active && <Check size={18} className="text-text shrink-0" aria-hidden="true" />}
                 </button>
               )
             })}
@@ -457,9 +457,7 @@ export function SettingsPage() {
           testId="settings-connection"
         >
           <div
-            className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${
-              isDemo ? 'bg-chip text-text' : 'bg-link/10 text-link'
-            }`}
+            className="bg-chip text-text flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium"
           >
             <span
               aria-hidden="true"
@@ -525,7 +523,7 @@ export function SettingsPage() {
               type="button"
               onClick={handleResetDemo}
               data-testid="settings-reset-demo"
-              className="border-accent/50 text-accent hover:bg-accent/10 flex h-10 items-center gap-2 rounded-full border px-5 text-sm font-medium"
+              className="bg-chip hover:bg-chip-hover text-text flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium"
             >
               <RotateCcw size={18} aria-hidden="true" />
               Reset demo data
