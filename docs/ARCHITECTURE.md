@@ -208,7 +208,7 @@ Storage buckets (`supabase/storage.sql`): `avatars` (2 MB images), `thumbnails` 
 
 ## 7. Demo seed data and `seed.sql`
 
-`src/data/demo.ts` is the source of truth for demo mode: 14 categories (ordered for the home chips; the `tech` id displays as "Technology"), 10 channels, 29 videos + 5 Shorts, 16 comments, 4 notification templates, and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
+`src/data/demo.ts` is the source of truth for demo mode: 14 categories (ordered for the home chips; the `tech` id displays as "Technology"), 10 channels, 29 videos + 5 Shorts, 16 comments, 11 seeded notifications (10 unread, so the header badge shows `9+`), and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
 
 Run `npm run seed:generate` after changing demo data. Seeded channels and comments have `owner_id` / `author_id` set to `null` because they are not auth users.
 
