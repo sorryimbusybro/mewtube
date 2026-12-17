@@ -49,7 +49,7 @@ export function AppShell() {
     <div className="bg-bg text-text flex min-h-dvh flex-col">
       <Header onMenuClick={handleMenuClick} />
       <div className="flex min-h-0 flex-1">
-        {isDesktop && <Sidebar collapsed={collapsed} />}
+        {isDesktop && <Sidebar collapsed={collapsed} sticky />}
         <main id="main-content" className="min-w-0 flex-1 pb-16 md:pb-0">
           <Outlet />
         </main>

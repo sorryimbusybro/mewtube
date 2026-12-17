@@ -1,28 +1,41 @@
 import { useCallback, useRef, useState, type MouseEvent } from 'react'
-import { Clock, EyeOff, Flag, ListPlus, MoreVertical, Share2, Trash2 } from 'lucide-react'
+import {
+  Ban,
+  Clock,
+  EyeOff,
+  Flag,
+  ListVideo,
+  MoreVertical,
+  Share2,
+  Trash2,
+} from 'lucide-react'
 import type { VideoWithChannel } from '@/types'
-import { repository } from '@/lib/data'
-import { addToQueue, hideVideo } from '@/features/videos/prefs'
+import { useVideoActions } from '@/features/videos/useVideoActions'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
 import { useClickOutside } from '@/hooks/useClickOutside'
+import { PlaylistPicker } from '@/features/playlists/PlaylistPicker'
 
 interface VideoMenuProps {
   video: VideoWithChannel
   /** Optional: true when the video is already in Watch later. */
   saved?: boolean
   onSavedChange?: (saved: boolean) => void
-  /** Called after "Not interested" hides the video. */
-  onHidden?: (videoId: string) => void
+  /** Called after "Not interested" or "Don't recommend channel" hides the video. */
+  onHidden?: (videoId: string, channelId?: string) => void
   /** Extra class for the trigger button. */
   triggerClassName?: string
   /** Mark the trigger visible at all times (used in dense rows). */
   alwaysVisible?: boolean
 }
 
+const rowClass =
+  'text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm'
+
 /**
- * Card overflow menu: Save to Watch later, Add to queue, Share,
- * Not interested, Report. Works signed out (shows a friendly toast).
+ * YouTube-style overflow menu: Save to Watch later, Save to playlist, Share,
+ * Not interested, Don't recommend channel, Report. 40px rows, dark #282828
+ * panel with shadow. Closes on outside click, Escape and after an action.
  */
 export function VideoMenu({
   video,
@@ -34,67 +47,33 @@ export function VideoMenu({
 }: VideoMenuProps) {
   const { user } = useAuth()
   const { showToast } = useToast()
+  const actions = useVideoActions(video, onSavedChange, onHidden, savedProp ?? false)
   const [open, setOpen] = useState(false)
-  const [saved, setSaved] = useState<boolean | undefined>(savedProp)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const rootRef = useRef<HTMLDivElement>(null)
-  useClickOutside(rootRef, close, open)
+  useClickOutside(rootRef, close, open || pickerOpen)
 
   const stop = (event: MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
   }
 
-  const handleSave = async () => {
+  const isSaved = savedProp ?? actions.saved
+
+  const openPicker = () => {
     close()
     if (!user) {
-      showToast('Sign in to save videos to Watch later')
+      showToast('Sign in to save videos to playlists')
       return
     }
-    try {
-      const next = await repository.toggleWatchLater(user.id, video.id)
-      setSaved(next)
-      onSavedChange?.(next)
-      showToast(next ? 'Saved to Watch later' : 'Removed from Watch later')
-    } catch {
-      showToast('Could not update Watch later')
-    }
+    setPickerOpen(true)
   }
-
-  const handleQueue = () => {
-    close()
-    const added = addToQueue(video.id)
-    showToast(added ? 'Added to queue' : 'Already in your queue')
-  }
-
-  const handleShare = async () => {
-    close()
-    const url = `${window.location.origin}/watch?v=${encodeURIComponent(video.id)}`
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast('Link copied to clipboard')
-    } catch {
-      showToast('Copy the link from the address bar')
-    }
-  }
-
-  const handleHide = () => {
-    close()
-    hideVideo(video.id)
-    onHidden?.(video.id)
-    showToast('Video hidden. It will not show in your feeds.')
-  }
-
-  const handleReport = () => {
-    close()
-    showToast('Report sent. Thanks for letting us know.')
-  }
-
-  const isSaved = saved ?? savedProp ?? false
 
   return (
-    <div ref={rootRef} className={`relative ${triggerClassName}`} onClick={stop}>
-      <button
+    <>
+      <div ref={rootRef} className={`relative ${triggerClassName}`} onClick={stop}>
+        <button
         type="button"
         aria-label={`More actions for ${video.title}`}
         title="More actions"
@@ -106,7 +85,7 @@ export function VideoMenu({
           event.stopPropagation()
           setOpen((value) => !value)
         }}
-        className={`text-text hover:bg-hover active:bg-active inline-flex size-8 items-center justify-center rounded-full transition-opacity duration-150 focus-visible:opacity-100 ${
+        className={`text-text hover:bg-hover active:bg-active inline-flex size-9 items-center justify-center rounded-full transition-opacity duration-150 focus-visible:opacity-100 ${
           alwaysVisible ? '' : 'lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100'
         }`}
       >
@@ -117,65 +96,101 @@ export function VideoMenu({
         <div
           role="menu"
           data-testid="video-menu"
-          className="bg-menu shadow-menu animate-pop-in border-divider absolute top-9 right-0 z-[60] w-60 max-w-[calc(100vw-16px)] rounded-xl border py-1.5"
+          className="bg-menu shadow-menu animate-pop-in absolute top-10 right-0 z-[60] w-64 max-w-[calc(100vw-16px)] rounded-xl py-1.5"
         >
           <button
             type="button"
             role="menuitem"
             data-testid="menu-save-watch-later"
-            onClick={() => void handleSave()}
-            className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm"
+            onClick={() => {
+              close()
+              void actions.toggleWatchLater()
+            }}
+            className={rowClass}
           >
             {isSaved ? (
-              <Trash2 size={18} aria-hidden="true" />
+              <Trash2 size={20} aria-hidden="true" className="shrink-0" />
             ) : (
-              <Clock size={18} aria-hidden="true" />
+              <Clock size={20} aria-hidden="true" className="shrink-0" />
             )}
             {isSaved ? 'Remove from Watch later' : 'Save to Watch later'}
           </button>
           <button
             type="button"
             role="menuitem"
-            data-testid="menu-add-queue"
-            onClick={handleQueue}
-            className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm"
+            data-testid="menu-save-playlist"
+            onClick={openPicker}
+            className={rowClass}
           >
-            <ListPlus size={18} aria-hidden="true" />
-            Add to queue
+            <ListVideo size={20} aria-hidden="true" className="shrink-0" />
+            Save to playlist
           </button>
           <button
             type="button"
             role="menuitem"
             data-testid="menu-share"
-            onClick={() => void handleShare()}
-            className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm"
+            onClick={() => {
+              close()
+              void actions.share()
+            }}
+            className={rowClass}
           >
-            <Share2 size={18} aria-hidden="true" />
+            <Share2 size={20} aria-hidden="true" className="shrink-0" />
             Share
           </button>
-          <hr className="border-divider my-1" />
+          <hr className="border-divider my-1.5" />
           <button
             type="button"
             role="menuitem"
             data-testid="menu-not-interested"
-            onClick={handleHide}
-            className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm"
+            onClick={() => {
+              close()
+              actions.notInterested()
+            }}
+            className={rowClass}
           >
-            <EyeOff size={18} aria-hidden="true" />
+            <EyeOff size={20} aria-hidden="true" className="shrink-0" />
             Not interested
           </button>
           <button
             type="button"
             role="menuitem"
-            data-testid="menu-report"
-            onClick={handleReport}
-            className="text-text hover:bg-menu-hover flex h-10 w-full items-center gap-4 px-4 text-left text-sm"
+            data-testid="menu-dont-recommend"
+            onClick={() => {
+              close()
+              actions.dontRecommendChannel()
+            }}
+            className={rowClass}
           >
-            <Flag size={18} aria-hidden="true" />
+            <Ban size={20} aria-hidden="true" className="shrink-0" />
+            Don&apos;t recommend channel
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="menu-report"
+            onClick={() => {
+              close()
+              actions.report()
+            }}
+            className={rowClass}
+          >
+            <Flag size={20} aria-hidden="true" className="shrink-0" />
             Report
           </button>
         </div>
       )}
-    </div>
+
+      </div>
+
+      {pickerOpen && (
+        <PlaylistPicker
+          open={pickerOpen}
+          video={video}
+          onClose={() => setPickerOpen(false)}
+          onWatchLaterChange={(next) => actions.updateSaved(next)}
+        />
+      )}
+    </>
   )
 }

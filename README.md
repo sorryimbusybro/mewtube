@@ -28,13 +28,15 @@ Mewtube now includes the foundation, the channel/upload/library/notifications/Sh
 | `/you`, `/feed/you` | You page: History, Playlists, Liked, Watch later, Your videos |
 | `/notifications`, `/feed/notifications` | Notifications with unread state and mark all as read |
 | `/feed/trending`, `/feed/music`, ... | Category feeds |
+| `/reports`, `/help` | Sidebar Report history and Help (placeholder pages) |
+| `/coming-soon?feature=...` | Placeholder for sidebar footer legal links |
 
 ## Features
 
-- **App shell:** sticky 56px header, 240px sidebar that collapses to a 72px icon rail, mobile bottom navigation, slide-over drawer, horizontally scrolling category chips.
-- **Home feed:** 14 category chips, responsive 1/2/3/4-column video grid, skeleton loading, empty and error states. Shorts are kept out of the normal grid.
-- **Video cards:** thumbnail with duration badge, 36px avatar, title, channel + verified badge, views and age, hover quick actions (Add to queue, Save to Watch later) and an overflow menu (Save to Watch later, Add to queue, Share, Not interested, Report). "Not interested" hides the video in this browser.
-- **Search:** header search pill, `/results?search_query=...`, mobile search bar, result count and empty state. Uploaded videos are searchable.
+- **App shell:** sticky 56px header with hamburger + logo, a centered 600px search pill (clear button, attached search button, mic at wide widths), Create pill, notification bell with a red `9+` badge, theme toggle, and avatar or outlined Sign in pill. On phones the search bar opens as a full-width header row. The 240px sidebar stays fixed under the header and collapses to a 72px icon rail; below 1024px it opens as a slide-over drawer with a dim backdrop. It follows YouTube's order: Home, Shorts, Subscriptions (subscribed channel avatars and Show more), You, Explore, Settings, Report history, Help and legal footer links. Mobile bottom navigation stays below 768px.
+- **Home feed:** sticky 56px category bar with a bottom border and 32px chips: All, Music, Gaming, Live, News, Sports, Learning, Comedy, Podcasts, Cooking, Travel, Technology, Fashion, Science, plus extra topic chips (Animation, Fitness, Nature, Study, Food, Web development, Film, Indie games). Chips filter the grid by category or tags, edge arrow buttons scroll the row on desktop, and the bar hides while scrolling down on phones. The grid follows the available width: 4 columns at 1440px with the sidebar expanded, 5 with the mini rail, 3 on tablet, 2 around 600px and 1 full-width card on phones. Skeleton loading, empty and error states. Shorts are kept out of the normal grid.
+- **Video cards:** 16:9 thumbnail with 12px radius, duration badge, red watched-progress bar when history exists, 36px avatar, 2-line title, channel + verified badge, views and age. Desktop hover darkens the thumbnail, shows Watch later and Add to queue quick buttons and a play overlay, and starts a muted looping preview after a short delay. The three-dot menu has 40px rows: Save to Watch later, Save to playlist, Share, Not interested, Don't recommend channel and Report. "Not interested" and "Don't recommend channel" hide videos (or the whole channel) in this browser.
+- **Search:** header search pill filled with the query, mobile full-width search row, and `/results?search_query=...` with filter chips (All, Videos, Shorts, Channels, Playlists) and sort chips (Newest, Popular). Video results are one 1100px column with 360px thumbnails, 20px titles, a channel line, snippet and the same hover preview and menu as home cards. Channels show avatars, handle, subscriber count and Subscribe; Shorts show vertical cards; Playlists show stacked thumbnails, title and count. Uploaded videos are searchable; empty searches get a clear empty state with the query.
 - **Watch page:** custom HTML5 player (play/pause, seek, volume, playback speed, captions placeholder, theater, fullscreen, keyboard shortcuts), like/dislike, share, Save (opens a playlist picker), Download (clear "not available yet" message), channel row with subscribe, description, comments, and Up next. A queue panel shows queued videos; when a video ends with autoplay on, the next queued video plays, otherwise the next recommendation.
 - **Comments:** sort by Top or Newest, add comments, like/unlike comments, and one level of replies.
 - **Channel pages:** banner, avatar, name, verified badge, handle, subscriber count, Subscribe button, tabs Home (featured video + latest uploads), Videos, Shorts (when present) and About. Works with `/@handle` and `/channel/:id`.
@@ -115,7 +117,8 @@ Demo mode is automatic when `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is m
 | `mewtube:theme` | `dark` or `light` |
 | `mewtube:ui:sidebar-collapsed`, `mewtube:ui:autoplay`, `mewtube:ui:playbackRate`, `mewtube:ui:notifications` | UI preferences (sidebar, autoplay, default playback speed, notification toggles) |
 | `mewtube:ui:queue` | Player queue (video ids) |
-| `mewtube:ui:hidden` | Videos marked "Not interested" |
+| `mewtube:ui:hidden` | Videos marked "Not interested" or "Don't recommend channel" |
+| `mewtube:ui:hidden-channels` | Channels marked "Don't recommend channel"; all their videos are hidden from Home and search |
 
 To reset demo state, open **Settings → Demo data → Reset demo data**, run `clearDemoState()` from `@/lib/data` in the browser console, or clear site data.
 
@@ -147,12 +150,13 @@ mewtube/
 │  ├─ components/
 │  │  ├─ layout/              AppShell, Header, Sidebar, MobileNav, MobileDrawer, navItems
 │  │  ├─ ui/                  Avatar, EmptyState, IconButton, Logo, VerifiedBadge
-│  │  └─ video/               VideoCard, VideoMenu, VideoGrid, VideoCardSkeleton, CategoryChips,
+│  │  └─ video/               VideoCard, VideoThumbnail, VideoRow, ChannelResultRow, PlaylistResultRow,
+│  │                          VideoMenu, VideoGrid, VideoCardSkeleton, CategoryChips,
 │  │                          VideoPlayer, UpNextList, DescriptionBox
 │  ├─ features/
 │  │  ├─ auth/                AuthProvider, auth-context, AuthMenu, AuthCard, auth-form
 │  │  ├─ comments/            CommentsSection (sort, likes, replies)
-│  │  ├─ videos/              useVideos data hook, prefs (queue, hidden videos)
+│  │  ├─ videos/              useVideos, useVideoActions, useWatchProgress, prefs (queue, hidden videos/channels)
 │  │  ├─ search/              buildResultsPath, useVideoSearch
 │  │  ├─ playlists/           PlaylistPicker dialog
 │  │  ├─ queue/               QueuePanel
@@ -192,6 +196,9 @@ mewtube/
 | 2 (done) | Full auth screens: `/signin`, `/signup`, email confirmation + resend, header account menu, profile edit in Settings |
 | 3 (done) | Upload flow, comments polish (threads, likes, sort), queue, playlist picker, card overflow menu, Shorts, channel pages, history, library, playlists, subscriptions feed, You page, notifications |
 | 4 (partial) | Settings page done. Remaining: PWA service worker/offline caching, accessibility and performance pass |
+| UI clone 1 (done) | Global chrome, sidebar, category bar, home grid/cards and search results matched to YouTube at 1440px and 360px in dark and light |
+| UI clone 2 (next) | Watch page, Shorts and channel pages |
+| UI clone 3 | Upload and remaining pages, final QA, optional Supabase setup |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details.
 

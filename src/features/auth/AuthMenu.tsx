@@ -42,10 +42,10 @@ export function AuthMenu() {
       <Link
         to="/signin"
         data-testid="sign-in-button"
-        className="text-link border-link hover:bg-link/10 ml-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-sm font-medium sm:px-3"
+        className="text-link border-link hover:bg-link/10 ml-0.5 inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-sm font-medium whitespace-nowrap sm:ml-1 sm:gap-1.5 sm:px-3"
       >
-        <CircleUserRound size={22} aria-hidden="true" />
-        <span className="hidden sm:inline">Sign in</span>
+        <CircleUserRound size={24} aria-hidden="true" />
+        <span>Sign in</span>
       </Link>
     )
   }

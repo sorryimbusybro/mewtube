@@ -3,17 +3,17 @@ import { Link } from 'react-router-dom'
 interface LogoProps {
   /** Hide the wordmark and show only the play-button mark. */
   iconOnly?: boolean
-  /** Show the small "demo" superscript when the app runs without Supabase. */
+  /** Show the small \"demo\" superscript when the app runs without Supabase. */
   showModeBadge?: boolean
   className?: string
 }
 
 /**
  * Mewtube logo: a red rounded play badge with two subtle cat ears, plus a
- * bold wordmark. "Mew" is regular weight, "tube" is bold, close to the
+ * bold wordmark. \"Mew\" is regular weight, \"tube\" is bold, close to the
  * familiar video-site typography without copying any trademark.
  */
-export function LogoMark({ size = 28 }: { size?: number }) {
+export function LogoMark({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -21,7 +21,7 @@ export function LogoMark({ size = 28 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className="shrink-0"
+      className={`shrink-0 ${className}`}
     >
       <path d="M13 22 L15 3 L31 13 Z" fill="var(--accent)" />
       <path d="M51 22 L49 3 L33 13 Z" fill="var(--accent)" />
@@ -37,11 +37,16 @@ export function Logo({ iconOnly = false, showModeBadge = false, className = '' }
       to="/"
       aria-label="Mewtube home"
       data-testid="logo"
-      className={`flex shrink-0 items-center gap-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-link ${className}`}
+      className={`focus-visible:ring-link flex shrink-0 items-center gap-1 rounded-lg outline-none focus-visible:ring-2 ${className}`}
     >
-      <LogoMark size={28} />
+      <span className="sm:hidden">
+        <LogoMark size={24} />
+      </span>
+      <span className="hidden sm:block">
+        <LogoMark size={28} />
+      </span>
       {!iconOnly && (
-        <span className="relative text-text text-[20px] leading-none font-bold tracking-[-0.05em] select-none">
+        <span className="text-text relative text-[18px] leading-none font-bold tracking-[-0.055em] select-none sm:text-[20px]">
           <span className="font-normal">Mew</span>tube
           {showModeBadge && (
             <sup

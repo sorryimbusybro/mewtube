@@ -30,7 +30,8 @@ main.tsx
                   ├─ /history, /library, /playlists, /you, /notifications  dedicated pages
                   ├─ /playlist, /playlist/:playlistId  PlaylistDetailPage
                   ├─ /feed/:section    FeedPage (category feeds, subscriptions, you, history, playlists, notifications)
-                  ├─ /coming-soon      ComingSoonPage
+                  ├─ /coming-soon      ComingSoonPage (footer legal links via ?feature=...)
+                  ├─ /reports, /help   ComingSoonPage presets
                   └─ *                 HandleRoutePage -> ChannelView for /@handle, else NotFoundPage
 ```
 
@@ -38,8 +39,8 @@ main.tsx
 
 | Route | Page | Status |
 | --- | --- | --- |
-| `/` | `HomePage` | Live: category chips + video grid (shorts excluded). Category is local state, not in the URL. |
-| `/results?search_query=...` | `ResultsPage` | Live: search results grid. Empty query shows a prompt; no match shows an empty state. |
+| `/` | `HomePage` | Live: sticky 56px category/topic chip bar + width-driven auto-fill video grid (shorts excluded). The active chip is local state, not in the URL. Category chips filter by `category_id`; topic chips match title, description and tags. |
+| `/results?search_query=...` | `ResultsPage` | Live: filter chips (All, Videos, Shorts, Channels, Playlists) and sort chips (Newest, Popular); 1100px video rows, Shorts cards, channel rows with Subscribe, playlist rows, summaries and query-specific empty states. Empty query shows a prompt. |
 | `/watch?v=ID` | `WatchPage` | Live: player, info, actions, Save picker, queue panel, description, comments (sort, likes, replies), Up next. Missing id shows "This video isn't available". |
 | `/shorts`, `/shorts/:id` | `ShortsPage` | Live: vertical scroll-snap player with up/down arrows, like, comment link and share. |
 | `/channel/:channelId`, `/@handle` | `ChannelPage` / `HandleRoutePage` | Live: banner, avatar, Subscribe, tabs Home / Videos / Shorts (if any) / About. |
@@ -53,7 +54,8 @@ main.tsx
 | `/feed/subscriptions` | `SubscriptionsPage` | Live: latest videos from subscribed channels, channel chips, empty state. |
 | `/you`, `/feed/you` | `YouPage` | Live: avatar, handle, tabs History / Playlists / Liked / Watch later / Your videos (`?tab=`). |
 | `/notifications`, `/feed/notifications` | `NotificationsPage` | Live: list, mark all as read, header unread badge. |
-| `/feed/trending`, `/feed/music`, ... | `FeedPage` | Live: category feeds (trending = all by views; others newest first per `CATEGORY_FEEDS`). |
+| `/feed/trending`, `/feed/music`, ... | `FeedPage` | Live: category feeds (trending = all by views; others newest first per `CATEGORY_FEEDS`, now including live, fashion and podcasts). |
+| `/reports`, `/help` | `ComingSoonPage` | Placeholder pages so the sidebar rows never dead-end. |
 | anything else | `NotFoundPage` | 404-style empty state (`HandleRoutePage` sends `/@...` paths to the channel view). |
 
 `ScrollToTop` scrolls to the top when the pathname or query changes. The mobile drawer closes on navigation.
@@ -85,7 +87,7 @@ Page / feature hook
 
 | Group | Methods |
 | --- | --- |
-| Catalog | `listCategories()`, `listVideos(query?)`, `getVideo(id)`, `getVideosByIds(ids)`, `getRecommendedVideos(videoId, limit?)`, `getChannel(id)`, `getChannelByHandle(handle)`, `updateChannel(channelId, input)`, `ensureUserChannel(userId)` |
+| Catalog | `listCategories()`, `listChannels(query?)`, `listVideos(query?)`, `getVideo(id)`, `getVideosByIds(ids)`, `getRecommendedVideos(videoId, limit?)`, `getChannel(id)`, `getChannelByHandle(handle)`, `updateChannel(channelId, input)`, `ensureUserChannel(userId)` |
 | Comments | `listComments(videoId, sort?: CommentSort)`, `addComment(input)`, `getUserCommentLikes(userId, videoId)`, `setCommentLike(userId, commentId, liked)` |
 | Reactions | `getUserReaction(userId, videoId)`, `setVideoReaction(userId, videoId, value \| null)` |
 | Subscriptions | `getSubscribedChannelIds(userId)`, `setSubscription(userId, channelId, subscribed)`, `listSubscriptionVideos(userId, options?)` |
@@ -100,6 +102,7 @@ Page / feature hook
 
 - Catalog: `DEMO_VIDEOS` joined with `DEMO_CHANNELS`, plus uploaded videos from `mewtube:demo:videos`. Like/dislike deltas from `mewtube:demo:videoDeltas` are applied; comment counts add user comments.
 - Search: case-insensitive, every whitespace-separated term must appear in title, description, tags, channel name or category.
+- `listChannels(text?)`: case-insensitive match over name, handle and description, sorted by subscriber count (highest first). Used by the Channels results filter; the sidebar resolves subscribed channels with `getSubscribedChannelIds` + `getChannel`.
 - Recommendations: same category first (by views), then the rest by views, never the current video.
 - User state is stored per user id (`demo-user-0001` for the demo viewer, `demo-<email>` for email sign-ins).
 - `toggleWatchLater` prepends the video id and returns the new state. System playlists use ids `WL` (Watch later) and `LL` (Liked videos); their items are derived from watch later and liked video ids.
@@ -134,7 +137,9 @@ No global state library. State lives where it is used:
 | Default playback speed | `SettingsPage` -> `VideoPlayer` | `mewtube:ui:playbackRate` (default 1) |
 | Notification preferences | `SettingsPage` | `mewtube:ui:notifications` (subscriptions/comments/email booleans) |
 | Queue | `WatchPage` + `features/videos/prefs.ts` | `mewtube:ui:queue` (`mewtube:queue-changed` window event) |
-| Hidden videos | `VideoGrid` / `UpNextList` + prefs | `mewtube:ui:hidden` |
+| Hidden videos / channels | `VideoGrid` / `ResultsPage` + prefs | `mewtube:ui:hidden`, `mewtube:ui:hidden-channels` (reload after change; current view updates immediately) |
+| Watch progress bar | `useWatchProgress()` in VideoGrid and ResultsPage | via `listWatchHistory` |
+| Sidebar channel data | `Sidebar` effect (user channel + subscribed channels) | via `ensureUserChannel`, `getSubscribedChannelIds`, `getChannel`; refreshes on navigation |
 | Notifications badge | `Header` | via repository; refreshes on `mewtube:notifications-changed` and route change |
 | Custom playlists, history, subscriptions, uploads | feature pages | via repository |
 | Theater mode | `WatchPage` | none (resets on navigation) |
@@ -203,19 +208,22 @@ Storage buckets (`supabase/storage.sql`): `avatars` (2 MB images), `thumbnails` 
 
 ## 7. Demo seed data and `seed.sql`
 
-`src/data/demo.ts` is the source of truth for demo mode: 14 categories, 10 channels, 29 videos + 5 Shorts, 16 comments, 4 notification templates, and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
+`src/data/demo.ts` is the source of truth for demo mode: 14 categories (ordered for the home chips; the `tech` id displays as "Technology"), 10 channels, 29 videos + 5 Shorts, 16 comments, 4 notification templates, and `DEMO_USER`. `scripts/generate-seed.mjs` bundles that file with esbuild and writes `supabase/seed.sql` (categories, channels, videos with `visibility` and `is_short`, comments) using the same ids. Relative dates are stored as `now() - interval 'N days'`, and seeded videos keep their demo counters.
 
 Run `npm run seed:generate` after changing demo data. Seeded channels and comments have `owner_id` / `author_id` set to `null` because they are not auth users.
 
 ## 8. Build and tooling
 
-- Vite config (`vite.config.ts`): React and Tailwind v4 plugins, `@` alias, dev server on `0.0.0.0:3000`, preview on `4173`, and `manualChunks` splitting `react` (react, react-dom, react-router-dom) and `supabase` (@supabase/supabase-js) from the app chunk.
+- Vite config (`vite.config.ts`): React and Tailwind v4 plugins, `@` alias, `base: process.env.VITE_BASE ?? '/'` (GitHub Pages builds with `/mewtube/`), dev server on `0.0.0.0:3000`, preview on `4173`, and `manualChunks` splitting `react` (react, react-dom, react-router-dom) and `supabase` (@supabase/supabase-js) from the app chunk. `App.tsx` passes `basename={import.meta.env.BASE_URL}` to `BrowserRouter`. Share links use `src/lib/url.ts` (`appUrl`) so they keep the base path.
+- GitHub Pages: `.github/workflows/deploy.yml` runs typecheck, builds with `--base=/mewtube/`, copies `index.html` to `404.html` for SPA fallback, and deploys on every push to `main`.
 - TypeScript project references: `tsconfig.app.json` (src, DOM libs, strict, `verbatimModuleSyntax`, `erasableSyntaxOnly`) and `tsconfig.node.json` (vite config, eslint config).
 - ESLint flat config (`eslint.config.js`): `@eslint/js` recommended, `typescript-eslint` recommended, `react-hooks` recommended, `react-refresh` (warn only for files that export non-components; context files are kept separate from components).
 - PWA: `public/manifest.webmanifest` (name/short_name "Mewtube", standalone, `theme_color` `#0f0f0f`, SVG icon) and `public/favicon.svg`. No service worker yet (piece 4).
 
 ## 9. Still open
 
+- **UI clone piece 2:** watch page, Shorts and channel pages.
+- **UI clone piece 3:** upload and the remaining pages, final QA, optional Supabase setup.
 - **PWA service worker, offline shell, accessibility and performance pass.**
 - Forgot-password / reset-password flow, avatar file upload to the `avatars` bucket, and profile bio editing.
 - Captions and video quality are placeholders; download is intentionally not implemented.

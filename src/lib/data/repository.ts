@@ -39,6 +39,8 @@ export interface AppRepository {
   /* ------------------------------- Catalog (public read) ------------------------------- */
 
   listCategories(): Promise<Category[]>
+  /** Channels whose name, handle or description match the optional query, most subscribed first. */
+  listChannels(query?: string): Promise<Channel[]>
   listVideos(query?: VideoQuery): Promise<VideoWithChannel[]>
   getVideo(id: string): Promise<VideoWithChannel | null>
   getVideosByIds(ids: string[]): Promise<VideoWithChannel[]>

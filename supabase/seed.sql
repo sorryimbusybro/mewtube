@@ -13,10 +13,10 @@ insert into public.categories (id, name, sort_order) values
   ('sports', 'Sports', 5),
   ('learning', 'Learning', 6),
   ('comedy', 'Comedy', 7),
-  ('cooking', 'Cooking', 8),
-  ('tech', 'Tech', 9),
+  ('podcasts', 'Podcasts', 8),
+  ('cooking', 'Cooking', 9),
   ('travel', 'Travel', 10),
-  ('podcasts', 'Podcasts', 11),
+  ('tech', 'Technology', 11),
   ('fashion', 'Fashion', 12),
   ('science', 'Science', 13)
 on conflict (id) do update set name = excluded.name, sort_order = excluded.sort_order;

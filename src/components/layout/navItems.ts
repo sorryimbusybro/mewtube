@@ -1,20 +1,23 @@
 import {
   Clapperboard,
   Clock,
+  Flag,
   Flame,
   Gamepad2,
   GraduationCap,
   History,
   Home,
-  Library,
   ListVideo,
   Music2,
-  Settings,
   Newspaper,
   PlaySquare,
+  Podcast,
+  Radio,
+  Settings,
+  Shirt,
   ThumbsUp,
   Trophy,
-  UserRound,
+  CircleHelp,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -25,6 +28,8 @@ export interface NavItem {
   to: string
   /** Pathname used for the active check. */
   path: string
+  /** Fill the icon when the row is active, like YouTube's solid active icons. */
+  filledIcon?: boolean
   /** Optional extra check for links that share a path and differ by query string. */
   isActive?: (search: string) => boolean
 }
@@ -36,26 +41,28 @@ export interface NavSection {
 }
 
 export const PRIMARY_NAV: NavItem[] = [
-  { id: 'home', label: 'Home', icon: Home, to: '/', path: '/' },
-  { id: 'shorts', label: 'Shorts', icon: Clapperboard, to: '/shorts', path: '/shorts' },
+  { id: 'home', label: 'Home', icon: Home, to: '/', path: '/', filledIcon: true },
+  { id: 'shorts', label: 'Shorts', icon: Clapperboard, to: '/shorts', path: '/shorts', filledIcon: true },
   {
     id: 'subscriptions',
     label: 'Subscriptions',
     icon: PlaySquare,
     to: '/feed/subscriptions',
     path: '/feed/subscriptions',
+    filledIcon: true,
   },
 ]
 
+/** "You" section rows. "Your channel" is added at runtime when a user is signed in. */
 export const YOU_NAV: NavItem[] = [
-  { id: 'you', label: 'You', icon: UserRound, to: '/feed/you', path: '/feed/you' },
-  { id: 'history', label: 'History', icon: History, to: '/history', path: '/history' },
+  { id: 'history', label: 'History', icon: History, to: '/history', path: '/history', filledIcon: true },
   {
     id: 'playlists',
     label: 'Playlists',
     icon: ListVideo,
     to: '/playlists',
     path: '/playlists',
+    filledIcon: true,
   },
   {
     id: 'watch-later',
@@ -63,6 +70,7 @@ export const YOU_NAV: NavItem[] = [
     icon: Clock,
     to: '/playlist?list=WL',
     path: '/playlist',
+    filledIcon: true,
     isActive: (search) => new URLSearchParams(search).get('list') === 'WL',
   },
   {
@@ -71,31 +79,75 @@ export const YOU_NAV: NavItem[] = [
     icon: ThumbsUp,
     to: '/playlist?list=LL',
     path: '/playlist',
+    filledIcon: true,
     isActive: (search) => new URLSearchParams(search).get('list') === 'LL',
   },
-  { id: 'library', label: 'Library', icon: Library, to: '/library', path: '/library' },
-  { id: 'settings', label: 'Settings', icon: Settings, to: '/settings', path: '/settings' },
 ] as NavItem[]
 
 export const EXPLORE_NAV: NavItem[] = [
-  { id: 'trending', label: 'Trending', icon: Flame, to: '/feed/trending', path: '/feed/trending' },
-  { id: 'music', label: 'Music', icon: Music2, to: '/feed/music', path: '/feed/music' },
-  { id: 'gaming', label: 'Gaming', icon: Gamepad2, to: '/feed/gaming', path: '/feed/gaming' },
-  { id: 'news', label: 'News', icon: Newspaper, to: '/feed/news', path: '/feed/news' },
-  { id: 'sports', label: 'Sports', icon: Trophy, to: '/feed/sports', path: '/feed/sports' },
+  {
+    id: 'trending',
+    label: 'Trending',
+    icon: Flame,
+    to: '/feed/trending',
+    path: '/feed/trending',
+    filledIcon: true,
+  },
+  { id: 'music', label: 'Music', icon: Music2, to: '/feed/music', path: '/feed/music', filledIcon: true },
+  {
+    id: 'gaming',
+    label: 'Gaming',
+    icon: Gamepad2,
+    to: '/feed/gaming',
+    path: '/feed/gaming',
+    filledIcon: true,
+  },
+  {
+    id: 'news',
+    label: 'News',
+    icon: Newspaper,
+    to: '/feed/news',
+    path: '/feed/news',
+  },
+  {
+    id: 'sports',
+    label: 'Sports',
+    icon: Trophy,
+    to: '/feed/sports',
+    path: '/feed/sports',
+    filledIcon: true,
+  },
   {
     id: 'learning',
     label: 'Learning',
     icon: GraduationCap,
     to: '/feed/learning',
     path: '/feed/learning',
+    filledIcon: true,
   },
+  { id: 'live', label: 'Live', icon: Radio, to: '/feed/live', path: '/feed/live', filledIcon: true },
+  { id: 'fashion', label: 'Fashion', icon: Shirt, to: '/feed/fashion', path: '/feed/fashion', filledIcon: true },
+  {
+    id: 'podcasts',
+    label: 'Podcasts',
+    icon: Podcast,
+    to: '/feed/podcasts',
+    path: '/feed/podcasts',
+    filledIcon: true,
+  },
+]
+
+export const SECONDARY_NAV: NavItem[] = [
+  { id: 'settings', label: 'Settings', icon: Settings, to: '/settings', path: '/settings', filledIcon: true },
+  { id: 'reports', label: 'Report history', icon: Flag, to: '/reports', path: '/reports' },
+  { id: 'help', label: 'Help', icon: CircleHelp, to: '/help', path: '/help' },
 ]
 
 export const NAV_SECTIONS: NavSection[] = [
   { id: 'primary', items: PRIMARY_NAV },
   { id: 'you', title: 'You', items: YOU_NAV },
   { id: 'explore', title: 'Explore', items: EXPLORE_NAV },
+  { id: 'secondary', items: SECONDARY_NAV },
 ]
 
 export function isNavItemActive(item: NavItem, pathname: string, search: string): boolean {
@@ -112,4 +164,8 @@ export const CATEGORY_FEEDS: Record<string, { title: string; categoryId: string;
   news: { title: 'News', categoryId: 'news', sort: 'newest' },
   sports: { title: 'Sports', categoryId: 'sports', sort: 'newest' },
   learning: { title: 'Learning', categoryId: 'learning', sort: 'newest' },
+  live: { title: 'Live', categoryId: 'live', sort: 'newest' },
+  fashion: { title: 'Fashion', categoryId: 'fashion', sort: 'newest' },
+  podcasts: { title: 'Podcasts', categoryId: 'podcasts', sort: 'newest' },
 }
+

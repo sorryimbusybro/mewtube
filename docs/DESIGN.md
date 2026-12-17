@@ -28,6 +28,9 @@ Mewtube follows YouTube's visual language closely: dark UI by default, dense inf
 | `--accent-hover` | `#d4002a` | `bg-accent-hover` | Pressed red |
 | `--link` | `#3ea6ff` | `text-link`, `bg-link` | Links, Sign in button, hashtags, focus ring |
 | `--search-bg` | `#121212` | `bg-search` | Search input background |
+| `--search-border` | `#303030` | `border-search-border` | Search input and submit button border |
+| `--search-button` | `#222222` | `bg-search-button` | Attached search submit button |
+| `--search-button-hover` | `#303030` | `bg-search-button-hover` | Search submit button hover |
 | `--skeleton` / `--skeleton-shine` | `#272727` / `#3f3f3f` | `.skeleton` | Loading placeholders |
 | `--scrollbar` | `rgba(255,255,255,0.3)` | — | Scrollbar thumb |
 | `--menu-shadow` | `0 4px 32px rgba(0,0,0,0.55)` | `shadow-menu` | Menus and drawer |
@@ -52,6 +55,7 @@ Mewtube follows YouTube's visual language closely: dark UI by default, dense inf
 | `--accent` / `--accent-hover` | `#ff0033` / `#d4002a` |
 | `--link` | `#065fd4` |
 | `--search-bg` | `#ffffff` |
+| `--search-border` / `--search-button` / `--search-button-hover` | `#cccccc` / `#f8f8f8` / `#f0f0f0` |
 | `--skeleton` / `--skeleton-shine` | `#e5e5e5` / `#f5f5f5` |
 | `--menu-shadow` | `0 4px 32px rgba(0,0,0,0.18)` |
 
@@ -70,9 +74,11 @@ Exception: the video player chrome (gradient, controls, settings menu, captions)
 
 | Element | Classes |
 | --- | --- |
-| Logo wordmark | `text-[20px] font-bold tracking-[-0.05em]`, "Mew" regular, "tube" bold |
+| Logo wordmark | `text-[18px] sm:text-[20px] font-bold tracking-[-0.055em]`, "Mew" regular, "tube" bold; mark 24px on phones, 28px from `sm` |
 | Card title | `text-[15px] sm:text-base leading-[22px] font-medium line-clamp-2` |
-| Card metadata | `text-sm text-text-secondary` |
+| Card metadata | `text-[13px] sm:text-sm text-text-secondary` |
+| Search result title | `text-[16px] leading-[22px] md:text-xl md:leading-7 font-medium line-clamp-2` |
+| Search result snippet | `text-xs md:text-sm leading-5 text-text-secondary line-clamp-2` |
 | Up next item title | `text-sm leading-5 font-medium line-clamp-2` |
 | Up next metadata | `text-xs`/`text-text-secondary` |
 | Watch title | `text-lg leading-6 font-bold sm:text-xl sm:leading-7` |
@@ -99,19 +105,20 @@ Numbers (durations, counts, times) use `tabular-nums` so they do not jitter.
 
 | Element | Size |
 | --- | --- |
-| Header | 56px tall (`h-14`), sticky top, `z-50`, horizontal padding 8px (<sm) / 16px (sm+) |
-| Sidebar expanded | 240px (`w-60`), sticky below header, height `calc(100dvh - 56px)`, `pt-3 pb-6` |
+| Header | 56px tall (`h-14`), sticky top, `z-50`, background `bg-bg`, horizontal padding 8px (<sm) / 16px (sm+) |
+| Sidebar expanded | 240px (`w-60`), `sticky top-14 self-start`, height `calc(100dvh - 56px)`, `pt-3 pb-6` |
 | Sidebar collapsed rail | 72px (`w-[72px]`) |
 | Sidebar item (expanded) | 40px tall, `mx-3 px-3`, gap 24px between 24px icon and label |
 | Sidebar item (rail) | column, icon 24px, label 10px, `py-4` |
 | Mobile drawer | 240px wide, `max-w-[82vw]`, backdrop `bg-black/60` |
 | Bottom navigation | 56px tall (`h-14`), 5 equal columns, fixed bottom, `z-50`, safe-area padding |
-| Search pill | 40px tall, `rounded-l-full` input + 64px `rounded-r-full` button, `max-w-[600px]`, mic 40px round button with 16px gap |
-| Header right controls | Create pill 36px tall; bell, theme and menu are 40px round icon buttons; account avatar 32px |
-| Category chips | 32px tall (`h-8`), `px-3 rounded-lg`, 12px gap, horizontally scrolling |
-| Home grid | 1 col (<640), 2 (sm), 3 (lg), 4 (2xl); `gap-x-4 gap-y-8`, `lg:gap-y-10`; page gutters `px-3 sm:px-4 lg:px-6`; max width 2200px |
-| Video card | thumbnail 16:9; below: `mt-3`, 36px avatar, 12px gap, content right padding for the menu button |
-| Results page | max width 1100px |
+| Search pill | 40px tall, `rounded-l-full` input + 64px `rounded-r-full` submit button (`w-16`), `max-w-[600px]`; at `xl` (1280px+) the whole row is absolutely centered in the header at 600px. Mic 40px round button with 16px gap, shown from `xl` when signed in / from 1360px when signed out (always visible at 1440px). From `sm` to `xl` the row is centered in the space between the left and right controls. |
+| Header right controls | Create pill 36px tall with 24px plus (icon-only 40px from `sm` to `lg`, hidden below `sm`); bell, theme and menu are 40px round icon buttons; bell hidden below `sm`; account avatar 32px in a 40px hit area; Sign in outline pill 36px tall with 24px icon and text at all widths |
+| Category bar | 56px tall (`h-14`) plus 1px bottom border on Home, sticky at `top-14`; edge fade buttons 64px wide with a 36px round chevron; chips 32px tall (`h-8`), `px-3 rounded-lg`, 12px gap, 16px side padding |
+| Home grid | `grid-cols-1` below 600px; `repeat(auto-fill, minmax(min(100%, 232px), 1fr))` from 600px; `gap-x-4` (16px), `gap-y-10` (40px); page gutters `px-4` (16px); max width 2200px |
+| Video card | thumbnail 16:9 `rounded-xl`; below: `mt-3`, 36px avatar, 12px gap, 36px menu trigger at the top right of the title |
+| Results page | max width 1100px, 16px gutters; rows gap 16px; desktop thumbnail 360px wide (16:9) + 16px gap; channel avatar 136px desktop / 80px phone |
+| Card overflow menu | 256px (`w-64`), `rounded-xl`, `bg-menu` #282828, `py-1.5`; each row 40px (`h-10`), `px-4`, 20px icon, 16px gap |
 | Watch page | max width 1750px; below `xl` single column; at `xl` (1280px+) main column + 402px Up next column with 24px gap; page padding `xl:px-6 xl:pt-6` |
 | Player controls | bottom gradient `pt-14`, progress hit area 16px tall (bar 4px, 5px on hover), control buttons 36px (40px sm+), settings menu 256px wide above the gear |
 | Description box | `rounded-xl bg-chip p-3 text-sm leading-5` |
@@ -128,39 +135,45 @@ Breakpoints: `sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536. The full matr
 
 Key behaviors:
 
-- Sidebar is persistent from 1024px (`lg`) and hidden below. Below 1024px the hamburger opens `MobileDrawer`.
-- The desktop search form is visible from 768px (`md`). Below that the header shows a search icon that opens `/results`, which has its own search bar.
-- The bottom navigation and Create in the bottom bar are visible below 768px. The header Create button appears from 640px.
+- Sidebar is persistent from 1024px (`lg`) and hidden below. Below 1024px the hamburger opens `MobileDrawer` (240px panel, dim backdrop, closes on outside click, Escape and navigation).
+- The desktop search form is visible from 640px (`sm`) and becomes absolutely centered at `xl`. Below `sm` the header shows a search icon that opens a full-width search row inside the 56px header (back arrow, input, clear button, attached submit button).
+- The bottom navigation and Create in the bottom bar are visible below 768px. The header Create button is icon-only from 640px and gets its "Create" label at 1024px.
 - The watch page action row (`like/dislike`, Share, Save, Download) scrolls sideways on narrow screens with negative margins to bleed into the gutters.
-- Home grid columns: 1 / 2 / 3 / 4 at base / sm / lg / 2xl.
+- Home grid follows the available width with a 232px minimum card: 4 columns at 1440px with the 240px sidebar, 5 when the sidebar is the 72px rail or from 1536px expanded, 3 from 900px and at 1024px beside the expanded sidebar, 2 from 600px to about 783px, and 1 full-width card on phones.
+- Category chips hide while scrolling down on phones (`max-width: 639px`) and return on scroll up or near the top.
 - Theater mode on the watch page (only shown from 1280px) moves Up next below the main column and shows it in two columns from 640px.
 
 ## 6. Component specs
 
 ### Logo (`components/ui/Logo.tsx`)
-Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--accent` with a white play triangle, drawn at 28px. Wordmark "Mewtube" (Mew regular, tube bold). In demo mode a small `demo` superscript sits at the top right of the wordmark (`data-testid="demo-mode-badge"`). The logo always links to `/`.
+Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--accent` with a white play triangle, drawn at 24px on phones and 28px from `sm`. Wordmark "Mewtube" at 18px/20px, `font-bold tracking-[-0.055em]` (Mew regular, tube bold). In demo mode a small `demo` superscript sits at the top right of the wordmark (`data-testid="demo-mode-badge"`). The logo always links to `/`.
 
 ### Header (`components/layout/Header.tsx`)
-- Left: hamburger (40px, toggles sidebar or opens drawer) + logo.
-- Center: search pill with clear button (only when the query is not empty) and search button; mic button from `lg`. Submitting navigates to `/results?search_query=...`. On `/results` the input mirrors the URL query.
-- Right: Create (links to `/upload`), bell with red unread badge (hidden below `sm`), theme toggle, account button.
-- Account button: "Sign in" outline pill with `text-link` border that links to `/signin` when signed out; 32px avatar that opens the account menu when signed in.
+- Left: hamburger (40px, toggles sidebar or opens drawer) + logo. The left group is 240px wide from `lg` so the search bar centers cleanly at mid widths.
+- Center: search pill with clear button (only when the query is not empty), attached 64px submit button with a distinct background, and mic button. Submitting navigates to `/results?search_query=...`. On `/results` the input mirrors the URL query. The mic shows a friendly toast because voice search is not built.
+- Phone: the search icon opens a full-width row inside the header (back arrow, input, clear button, attached submit button). Submitting closes the row and shows results.
+- Right: Create (links to `/upload`; pill with label at `lg`, 40px icon button from `sm`, hidden below `sm`), bell with red unread badge (hidden below `sm`), theme toggle, account button.
+- Account button: "Sign in" outline pill with `text-link` border and 24px icon that links to `/signin` when signed out (text visible at all widths); 32px avatar that opens the account menu when signed in.
 
 ### Sidebar (`components/layout/Sidebar.tsx`, `navItems.ts`)
-- Sections: primary (Home, Shorts, Subscriptions), "You" (You, History, Playlists, Watch later, Liked videos, Library, Settings), "Explore" (Trending, Music, Gaming, News, Sports, Learning). Dividers between sections; footer text links in the expanded desktop view.
-- Active item: `bg-hover` background plus `aria-current="page"`. Watch later and Liked videos are active when the `list` query is `WL` or `LL`.
-- Collapse state is stored in `mewtube:ui:sidebar-collapsed`.
+- Sections in order: primary (Home, Shorts, Subscriptions), followed by subscribed channel rows (24px avatars, up to 5 plus "Show more"/"Show less"), then "You" (Your channel, History, Playlists, Watch later, Liked videos), then "Explore" (Trending, Music, Gaming, News, Sports, Learning, Live, Fashion, Podcasts), then Settings, Report history and Help, then the small grey footer links and "© 2026 Mewtube". Dividers sit between sections.
+- Signed out: the primary rows still show; the You section becomes "Sign in to like videos, comment, and subscribe." with an outlined blue "Sign in" button; Explore and footer stay available.
+- "Your channel" links to the user's channel (created on first load through `ensureUserChannel`); subscribed channels refresh on navigation so a subscribe click shows up when the user returns to the page.
+- Active item: `bg-hover` background, `aria-current="page"` and a filled icon for most rows (`fill-current`, stroke 2.25). Watch later and Liked videos are active when the `list` query is `WL` or `LL`.
+- Collapse state is stored in `mewtube:ui:sidebar-collapsed`. The expanded sidebar is `sticky top-14`; the rail shows icon-above-label rows. In the drawer the same expanded content renders without its own scroll box.
 
 ### Category chips (`components/video/CategoryChips.tsx`)
-- 32px tall buttons with `role="tab"` and `aria-selected`; active chip is light with dark text.
-- Sticky under the header on Home (`sticky top-14`), flush with the page gutters by using negative margins.
-- Arrow keys move between chips. Scrollbar hidden (`.no-scrollbar`).
+- 32px tall buttons with `role="tab"` and `aria-selected`; active chip is `bg-chip-active text-chip-active-text` (near-white with dark text in dark theme, near-black with white text in light theme).
+- Home uses a 56px bar sticky under the header (`sticky top-14`), with a bottom divider and negative gutters so it bleeds to the sidebar edge. Page padding is `px-4`.
+- Desktop edge controls: 64px gradient fade areas with a 36px chevron circle, fading in only when the row can scroll that way (`canLeft` / `canRight` from scroll position and ResizeObserver). Clicking scrolls by about 65% of the visible row.
+- On phones the bar translates up behind the header while scrolling down and returns on scroll up or near the top. Arrow keys move between chips. Scrollbar hidden (`.no-scrollbar`).
+- Chips = database categories plus extra topic chips (Animation, Fitness, Nature, Study, Food, Web development, Film, Indie games) matched against title, description and tags.
 
 ### Video card (`components/video/VideoCard.tsx`)
-- Thumbnail link (16:9, `rounded-xl`, `overflow-hidden`), duration badge bottom right, hidden on desktop hover so the quick actions can take its place.
-- Desktop hover quick actions: "Add to queue" (toast only for now) and "Save to Watch later" (toggles watch later through the repository; asks to sign in when signed out).
-- Body: 36px avatar (links to `/channel/:id`, placeholder page), 2-line title link, channel name + verified badge, `views • age`.
-- Overflow button (`MoreVertical`): always visible below `lg`, revealed on hover/focus on desktop. Shows a toast for now.
+- `VideoThumbnail` (shared by home cards and search rows): 16:9 link, `rounded-xl`, `overflow-hidden`, duration badge bottom right (hidden on desktop hover), visibility badge top left for non-public uploads, and a 4px red watched bar at the bottom when history progress exists.
+- Desktop hover: gradient darkening, centered 48px play circle, and two 36px quick action buttons at the top right (Watch later, Add to queue). The overlay lets clicks fall through to the watch link; only the visible buttons take pointer events. After 550ms hover on a hover-capable device, a muted looping `<video>` preview starts over the thumbnail (`readyState` check in QA).
+- Body: 36px avatar linking to the channel, title + 36px menu trigger on the first row, channel name + verified badge, `views • age`. Title 15px/22px on phones, 16px on larger screens.
+- The watched bar comes from `useWatchProgress()` (signed-in history, percent > 0.5, capped at 100).
 - No image zoom or layout shift on hover.
 
 ### Video player (`components/video/VideoPlayer.tsx`)
@@ -211,7 +224,15 @@ Cat-eared play badge: two ear triangles and a 64x64 rounded rectangle in `--acce
 Single bottom-center snackbar (`bg-text text-bg`), auto-dismiss after 2.6s, `role="status"`, `data-testid="toast"`. Use `useToast().showToast(message)`.
 
 ### Video overflow menu (`components/video/VideoMenu.tsx`)
-36px round trigger (`data-testid="video-menu-button"`) opening a 5-row menu (`data-testid="video-menu"`): Save to Watch later, Add to queue, Share, Not interested, Report (`menu-save-watch-later`, `menu-add-queue`, `menu-share`, `menu-not-interested`, `menu-report`). Closes on outside click, Escape and action.
+36px round trigger (`data-testid="video-menu-button"`) opening a 256px menu (`data-testid="video-menu"`, `bg-menu` #282828, `rounded-xl`, shadow) with 40px rows: Save to Watch later, Save to playlist, Share, Not interested, Don't recommend channel, Report (`menu-save-watch-later`, `menu-save-playlist`, `menu-share`, `menu-not-interested`, `menu-dont-recommend`, `menu-report`). Save to playlist opens `PlaylistPicker`, which renders outside the menu's click blocker. "Don't recommend channel" hides the channel's videos in this browser (`mewtube:ui:hidden-channels`). Closes on outside click, Escape and action.
+
+### Search results (`pages/ResultsPage.tsx`)
+- Filter chips: All, Videos, Shorts, Channels, Playlists (`search-filter-<id>`); sort chips Newest and Popular (`search-sort-newest`, `search-sort-views`) on video tabs. A new query resets to All + Newest.
+- All/Videos: one 1100px column of `VideoRow` rows (360px thumbnail left on desktop; full-width thumbnail then 36px avatar + text on phones; 20px title, 24px channel avatar line, views • age, 2-line snippet, three-dot menu).
+- Shorts: vertical 9:16 cards in a 2/3/4/5-column grid, linking to `/shorts/:id`.
+- Channels: rows with 136px/80px avatar, name + verified, `handle • N subscribers`, 2-line description and a Subscribe/Subscribed pill; subscription state and count update optimistically and roll back on error.
+- Playlists: stacked-thumbnail row with play circle and count badge, title, `Playlist • N videos` and description; includes Watch later, Liked videos and the user's playlists that contain at least one video. Signed out shows a friendly empty state that mentions signing in.
+- Empty results and empty tabs show `EmptyState` with the query in the title. Loading shows row/card/channel/playlist skeletons.
 
 ### Playlist picker (`features/playlists/PlaylistPicker.tsx`)
 Centered dialog (`playlist-picker`) titled "Save video to…" with a Watch later toggle (`picker-watch-later`), one row per custom playlist (`picker-playlist-row`), and a create-new field (`picker-new-playlist-input`, `picker-create-playlist`). The dialog closes on Escape, backdrop click or outside click.
@@ -243,15 +264,16 @@ Centered: 80px circular chip with an icon, title (20-24px medium), optional desc
 | Test id | Element |
 | --- | --- |
 | `header`, `logo`, `demo-mode-badge`, `menu-button`, `theme-toggle` | Header |
-| `search-input`, `search-button`, `search-clear-button`, `mobile-search-button` | Search in header |
+| `search-input`, `search-button`, `search-clear-button`, `mobile-search-button`, `mobile-search-input`, `mobile-search-close` | Search in header |
 | `create-button`, `notifications-button`, `sign-in-button`, `account-menu-button`, `auth-menu`, `sign-out-button` | Create + account |
 | `signin-page`, `signup-page`, `auth-name-input`, `auth-email-input`, `auth-password-input`, `auth-confirm-password-input`, `auth-submit-button`, `auth-error`, `demo-sign-in-button`, `signin-create-account-link`, `signup-signin-link`, `signin-continue-button`, `resend-confirmation-button` | Auth pages |
 | `settings-page`, `settings-account`, `settings-display-name`, `settings-avatar-url`, `settings-save-profile`, `settings-sign-in-link`, `settings-appearance`, `settings-theme-dark`, `settings-theme-light`, `settings-playback`, `settings-autoplay`, `settings-playback-speed`, `settings-notifications`, `settings-notify-subscriptions`, `settings-notify-comments`, `settings-notify-email`, `settings-connection`, `settings-connection-status`, `settings-connection-host`, `settings-demo-data`, `settings-reset-demo`, `you-settings-link` | Settings |
-| `sidebar`, `sidebar-rail`, `nav-<id>` (home, shorts, subscriptions, you, history, playlists, watch-later, liked, library, settings, trending, music, gaming, news, sports, learning) | Sidebar |
+| `sidebar`, `sidebar-rail`, `nav-<id>` (home, shorts, subscriptions, your-channel, history, playlists, watch-later, liked, settings, reports, help, trending, music, gaming, news, sports, learning, live, fashion, podcasts), `nav-channel-<channelId>`, `sidebar-subs-toggle`, `sidebar-sign-in` | Sidebar |
 | `mobile-nav`, `mobile-nav-<id>` (home, shorts, create, subscriptions, you), `mobile-drawer`, `drawer-backdrop`, `drawer-close` | Mobile navigation |
-| `category-chips`, `category-chip-<id>` | Home chips |
-| `video-grid`, `video-grid-loading`, `video-card`, `video-card-skeleton`, `video-thumbnail-link`, `video-title-link` | Grid and cards (cards also carry `data-video-id`) |
-| `results-summary`, `mobile-search-input` | Results page |
+| `category-chips`, `category-chip-<id>` (category ids plus `topic-*`), `category-chip-all` | Home chips |
+| `video-grid`, `video-grid-loading`, `video-card`, `video-card-skeleton`, `video-thumbnail-link`, `video-title-link`, `video-thumbnail-overlay`, `video-preview`, `video-progress`, `quick-watch-later`, `quick-add-queue` | Grid, cards and thumbnail hover (cards also carry `data-video-id`) |
+| `video-menu`, `video-menu-button`, `menu-save-watch-later`, `menu-save-playlist`, `menu-share`, `menu-not-interested`, `menu-dont-recommend`, `menu-report` | Card overflow menu |
+| `results-page`, `results-summary`, `results-loading`, `search-filters`, `search-filter-<all\|videos\|shorts\|channels\|playlists>`, `search-sort-<newest\|views>`, `video-results`, `video-row`, `video-row-title`, `short-result-card`, `shorts-results`, `channel-results`, `channel-result-row`, `search-channel-subscribe`, `playlist-results`, `playlist-result-row` | Results page |
 | `empty-state`, `toast`, `coming-soon-page` | Shared |
 | `watch-page`, `watch-title`, `channel-subscribers`, `subscribe-button`, `like-button`, `like-count`, `dislike-button`, `share-button`, `save-button`, `download-button`, `description-box`, `description-text`, `description-toggle` | Watch page |
 | `video-player`, `video-element`, `player-controls`, `player-center-play`, `player-play-toggle`, `player-progress`, `player-progress-played`, `player-mute`, `player-volume`, `player-time`, `player-cc`, `player-settings`, `player-settings-menu`, `player-speed-<rate>`, `player-settings-captions`, `player-theater`, `player-fullscreen`, `captions-placeholder` | Video player |

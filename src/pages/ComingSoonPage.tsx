@@ -1,8 +1,11 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   Bell,
+  CircleHelp,
   Clapperboard,
+  Flag,
   History,
+  Info,
   ListVideo,
   PlaySquare,
   Upload,
@@ -64,6 +67,32 @@ const PRESETS: Record<string, Preset> = {
     description: 'Playlist pages arrive in piece 4 of the build.',
     icon: ListVideo,
   },
+  reports: {
+    title: 'Report history',
+    description: 'Reports you send will be listed here. Reporting from a video menu already works.',
+    icon: Flag,
+  },
+  help: {
+    title: 'Help',
+    description: 'The help center is not built yet. Browse Home or use search to find videos.',
+    icon: CircleHelp,
+  },
+}
+
+/** Titles for the small footer links in the sidebar. */
+const FOOTER_TITLES: Record<string, string> = {
+  about: 'About Mewtube',
+  press: 'Press',
+  copyright: 'Copyright',
+  contact: 'Contact us',
+  creators: 'Creators',
+  advertise: 'Advertise',
+  developers: 'Developers',
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  policy: 'Policy & Safety',
+  'how-it-works': 'How Mewtube works',
+  'test-features': 'Test new features',
 }
 
 interface ComingSoonPageProps {
@@ -73,11 +102,15 @@ interface ComingSoonPageProps {
 export function ComingSoonPage({ preset }: ComingSoonPageProps) {
   const params = useParams()
   const [searchParams] = useSearchParams()
-  const key = preset ?? params.section ?? 'generic'
+  const feature = searchParams.get('feature')
+  const key = preset ?? params.section ?? feature ?? 'generic'
+  const featureTitle = feature ? FOOTER_TITLES[feature] : undefined
   const config: Preset = PRESETS[key] ?? {
-    title: 'Coming soon',
-    description: 'This page is part of a later piece of the Mewtube build.',
-    icon: Clapperboard,
+    title: featureTitle ?? 'Coming soon',
+    description: featureTitle
+      ? 'This page is not built yet. The link stays here so navigation never dead-ends.'
+      : 'This page is part of a later piece of the Mewtube build.',
+    icon: featureTitle ? Info : Clapperboard,
   }
 
   let { title, description } = config

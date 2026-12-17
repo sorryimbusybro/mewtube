@@ -87,6 +87,19 @@ export class SupabaseRepository implements AppRepository {
     return (data ?? []) as Category[]
   }
 
+  async listChannels(text?: string): Promise<Channel[]> {
+    let request = this.db.from('channels').select('*').order('subscribers_count', { ascending: false })
+    const search = text ? sanitizeSearch(text) : ''
+    if (search) {
+      request = request.or(
+        `name.ilike.%${search}%,handle.ilike.%${search}%,description.ilike.%${search}%`,
+      )
+    }
+    const { data, error } = await request
+    if (error) throw error
+    return (data ?? []) as Channel[]
+  }
+
   async listVideos(query: VideoQuery = {}): Promise<VideoWithChannel[]> {
     const {
       categoryId,

@@ -4,6 +4,8 @@ import { readStore, writeStore } from '@/lib/data/localStore'
 const QUEUE_KEY = 'ui:queue'
 /** Videos the user marked "Not interested". Hidden from grids in this browser. */
 const HIDDEN_KEY = 'ui:hidden'
+/** Channels the user marked "Don't recommend channel". Hidden from grids in this browser. */
+const HIDDEN_CHANNELS_KEY = 'ui:hidden-channels'
 
 export function getQueue(): string[] {
   return readStore<string[]>(QUEUE_KEY, [])
@@ -42,6 +44,15 @@ export function getHiddenVideoIds(): string[] {
 export function hideVideo(videoId: string): void {
   const hidden = getHiddenVideoIds()
   if (!hidden.includes(videoId)) writeStore(HIDDEN_KEY, [...hidden, videoId])
+}
+
+export function getHiddenChannelIds(): string[] {
+  return readStore<string[]>(HIDDEN_CHANNELS_KEY, [])
+}
+
+export function hideChannel(channelId: string): void {
+  const hidden = getHiddenChannelIds()
+  if (!hidden.includes(channelId)) writeStore(HIDDEN_CHANNELS_KEY, [...hidden, channelId])
 }
 
 /** Small helper for the JSON-encoded `includeAll` flag used by owner-only video lists. */

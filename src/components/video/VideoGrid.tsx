@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { VideoWithChannel } from '@/types'
-import { getHiddenVideoIds } from '@/features/videos/prefs'
+import { getHiddenChannelIds, getHiddenVideoIds } from '@/features/videos/prefs'
+import { useWatchProgress } from '@/features/videos/useWatchProgress'
 import { VideoCard } from './VideoCard'
 import { VideoCardSkeleton } from './VideoCardSkeleton'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -16,10 +17,16 @@ interface VideoGridProps {
 }
 
 /**
- * Responsive YouTube-style grid: 1 column on mobile, 2 at sm, 3 at lg, 4 at 2xl.
- * Shows skeletons while loading and a friendly empty state when there is nothing to show.
- * Videos marked "Not interested" stay hidden in this browser.
+ * YouTube-style responsive home grid.
+ * Columns come from the available width, so the grid follows the sidebar:
+ * 4 at 1440px with the 240px sidebar, 5 when it is the 72px rail or on wide
+ * screens, 3 with the expanded sidebar from 1024px, 2 around 600px, and
+ * 1 full-width card on phones. The 232px minimum keeps three columns beside
+ * the 240px sidebar at 1024px once the scrollbar is accounted for.
  */
+export const VIDEO_GRID_CLASS =
+  'grid grid-cols-1 gap-x-4 gap-y-10 min-[600px]:grid-cols-[repeat(auto-fill,minmax(min(100%,232px),1fr))]'
+
 export function VideoGrid({
   videos,
   loading = false,
@@ -29,7 +36,18 @@ export function VideoGrid({
   emptyAction,
 }: VideoGridProps) {
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => getHiddenVideoIds())
-  const visible = videos.filter((video) => !hiddenIds.includes(video.id))
+  const [hiddenChannels, setHiddenChannels] = useState<string[]>(() => getHiddenChannelIds())
+  const progress = useWatchProgress()
+  const visible = videos.filter(
+    (video) => !hiddenIds.includes(video.id) && !hiddenChannels.includes(video.channel_id),
+  )
+
+  const handleHidden = (videoId: string, channelId?: string) => {
+    setHiddenIds((ids) => (ids.includes(videoId) ? ids : [...ids, videoId]))
+    if (channelId) {
+      setHiddenChannels((ids) => (ids.includes(channelId) ? ids : [...ids, channelId]))
+    }
+  }
 
   if (loading) {
     return (
@@ -37,7 +55,7 @@ export function VideoGrid({
         data-testid="video-grid-loading"
         aria-busy="true"
         aria-label="Loading videos"
-        className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-10 2xl:grid-cols-4"
+        className={VIDEO_GRID_CLASS}
       >
         {Array.from({ length: skeletonCount }, (_, index) => (
           <VideoCardSkeleton key={index} />
@@ -58,15 +76,13 @@ export function VideoGrid({
   }
 
   return (
-    <div
-      data-testid="video-grid"
-      className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-10 2xl:grid-cols-4"
-    >
+    <div data-testid="video-grid" className={VIDEO_GRID_CLASS}>
       {visible.map((video) => (
         <VideoCard
           key={video.id}
           video={video}
-          onHidden={(id) => setHiddenIds((ids) => (ids.includes(id) ? ids : [...ids, id]))}
+          progressPercent={progress[video.id]}
+          onHidden={handleHidden}
         />
       ))}
     </div>

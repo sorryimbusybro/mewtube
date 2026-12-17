@@ -64,6 +64,8 @@ export default function App() {
               <Route path="shorts" element={<ShortsPage />} />
               <Route path="shorts/:shortId" element={<ShortsPage />} />
               <Route path="coming-soon" element={<ComingSoonPage />} />
+              <Route path="reports" element={<ComingSoonPage preset="reports" />} />
+              <Route path="help" element={<ComingSoonPage preset="help" />} />
               <Route path="*" element={<HandleRoutePage />} />
             </Route>
           </Routes>

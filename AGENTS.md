@@ -83,22 +83,23 @@ Breakpoints are Tailwind defaults: `sm` 640px, `md` 768px, `lg` 1024px, `xl` 128
 
 | Range | Sidebar | Header | Bottom nav | Grid columns |
 | --- | --- | --- | --- | --- |
-| < 640px | Hidden, opens in drawer | Hamburger + logo + search icon + theme + account | Visible (Home, Shorts, Create, Subscriptions, You) | 1 |
-| 640 - 767px | Hidden, drawer | Adds Create, notifications, full search, Sign in text | Visible | 2 |
-| 768 - 1023px | Hidden, drawer | Full desktop header | Hidden | 2 |
-| 1024 - 1279px | Persistent, 240px or 72px rail | Full desktop header | Hidden | 3 |
-| 1280px+ | Persistent | Full desktop header | Hidden | 3 (Watch page becomes two columns, Up next is 402px) |
-| 1536px+ | Persistent | Full desktop header | Hidden | 4 |
+| < 640px | Hidden, opens in drawer | Hamburger + compact logo + search icon + theme + full Sign in pill / avatar; search opens a full-width header row | Visible (Home, Shorts, Create, Subscriptions, You) | 1 |
+| 640 - 767px | Hidden, drawer | Adds full search pill, icon-only Create, notifications | Visible | 2 |
+| 768 - 1023px | Hidden, drawer | Same desktop header | Hidden | 2 |
+| 1024 - 1279px | Persistent, 240px or 72px rail | Full desktop header, "Create" label, search centered between controls | Hidden | 3 with expanded sidebar (from 232px auto-fill minimum), more with 72px rail; 4 at 1280px expanded |
+| 1280px+ | Persistent | Search row absolutely centered (600px); mic when signed in, and for signed-out users from 1360px | Hidden | 4 at 1440px with the 240px sidebar, 5 with the 72px rail (Watch page becomes two columns, Up next is 402px) |
+| 1536px+ | Persistent | Same desktop header | Hidden | Width-driven auto-fill with 232px minimum: 4 at 1440px expanded, 5 from 1536px expanded, 6 at 1920px |
 
 - The drawer opens from the hamburger below 1024px. It closes on backdrop click, Escape, and navigation.
 - Below `md`, add bottom padding (`pb-16`) so content is not hidden behind the bottom navigation.
-- Wide rows (watch page actions, chips) scroll horizontally with `no-scrollbar` instead of wrapping or pushing the page wider.
+- Wide rows (watch page actions, chips, search filter chips) scroll horizontally with `no-scrollbar` instead of wrapping or pushing the page wider.
+- Home grid columns are not fixed breakpoints: use the `VIDEO_GRID_CLASS` / `repeat(auto-fill, minmax(min(100%, 232px), 1fr))` pattern (1 column below 600px) so the grid follows sidebar width changes. The 232px minimum keeps 3 columns beside the 240px sidebar at 1024px with a scrollbar; 240px would drop to 2 there.
 - Never use a fixed pixel width without `max-w-full` or `min-w-0` on the flex parent.
 
 ## Design rules (short version)
 
 - Tokens: `bg-bg` #0f0f0f, `bg-elevated` #212121, `bg-chip` #272727, `text-text` #f1f1f1, `text-text-secondary` #aaaaaa, `border-border` #3f3f3f, `bg-accent` #ff0033, `text-link` #3ea6ff (dark). Light theme values live in `.light` in `src/styles/index.css`.
-- Header 56px, sidebar 240px, rail 72px, thumbnails 16:9 with `rounded-xl` (12px), card avatars 36px, channel row avatar 40px, chips 32px high with `rounded-lg`, titles 14-16px, metadata 12-14px.
+- Header 56px with `bg-bg`, sidebar 240px, rail 72px, thumbnails 16:9 with `rounded-xl` (12px), card avatars 36px, chips 32px high with `rounded-lg` inside a 56px Home bar, card titles 15-16px, search result titles 20px desktop / 16px phone, metadata 12-14px. Search tokens: `border-search-border`, `bg-search`, `bg-search-button`, `bg-search-button-hover`.
 - Hover reveals controls (card overflow menu, quick actions, Up next menu). Do not hide essential controls behind hover only.
 - Use `bg-hover` / `bg-active` / `bg-chip-hover` for hover and press states. Focus styles come from the global `:focus-visible` outline.
 - Full details and measurements: [docs/DESIGN.md](docs/DESIGN.md).

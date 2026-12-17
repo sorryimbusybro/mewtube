@@ -25,6 +25,23 @@ Known limits in piece 1 (on purpose):
 - No service worker; the manifest is basic.
 - Supabase search covers title and description only (demo mode also searches tags and channel names).
 
+## UI clone pass — Piece 1 (done — current build)
+
+The owner asked for the interface to match youtube.com as closely as possible, with Supabase setup left optional for the end. This piece covers the global chrome, Home and Search:
+
+- **Top bar (all pages):** 56px, `bg-bg`, hamburger + compact/full logo lockup, centered 600px search pill with clear + attached submit button at `xl`, distinct submit background, mic at wide widths, Create pill (icon-only at `sm`), bell with red unread badge, theme toggle, and avatar or outlined Sign in pill. Phones get a full-width search row opened from the search icon.
+- **Sidebar:** 240px sticky / 72px rail, plus mobile drawer with dim backdrop. YouTube order: Home, Shorts, Subscriptions (subscribed channels with avatars and Show more), You (Your channel, History, Playlists, Watch later, Liked videos; signed-out sign-in block), Explore (adds Live, Fashion, Podcasts), Settings, Report history, Help, footer legal links. Active rows use a filled background and filled icon.
+- **Home:** 56px sticky category bar with bottom border, 22 chips (categories + topic chips), active chip tokens, desktop edge-fade arrow buttons, phone scroll-hide, skeleton chips. Grid is width-driven: 4 columns at 1440px with the 240px sidebar, 5 with the 72px rail or from 1536px expanded, 3 on tablet (including 1024px beside the expanded sidebar), 2 around 600-783px, 1 on phones.
+- **Cards:** shared `VideoThumbnail` with duration badge, watched red bar from history, desktop hover darken, play overlay, Watch later / Add to queue buttons, muted looping preview after 550ms, 36px avatar, 2-line title, channel + verified, views • age, and the new 6-row 40px overflow menu (Save to Watch later, Save to playlist, Share, Not interested, Don't recommend channel, Report).
+- **Search results:** query filled in the header, filter chips All / Videos / Shorts / Channels / Playlists, sort chips Newest / Popular, 1100px one-column video rows with 360px thumbnails and the same hover preview/menu, channel rows with Subscribe, vertical Shorts cards, stacked-thumbnail playlist rows, counting summaries and query-specific empty states.
+- **Data/seed:** `listChannels` added to both repositories; demo categories reordered to match the chips and `tech` is displayed as "Technology"; `supabase/seed.sql` regenerated. `mewtube:ui:hidden-channels` stores "Don't recommend channel".
+- **QA:** typecheck, lint and build pass; browser QA at 1440px and 360px in dark and light, sidebar expanded/mini, phone drawer, search overlay, menus, playlist save, watched bar, subscriptions and GitHub Pages base path.
+
+Still for the next UI clone pieces:
+
+- Piece 2: watch page, Shorts, channel pages, and any shared player/channel polish.
+- Piece 3: upload and the remaining pages, final cross-page QA, then optional Supabase setup instructions.
+
 ## Piece 3/4 library update (done — current build)
 
 Done in this update:

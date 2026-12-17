@@ -89,10 +89,10 @@ export const DEMO_CATEGORIES: Category[] = [
   { id: 'sports', name: 'Sports', sort_order: 5 },
   { id: 'learning', name: 'Learning', sort_order: 6 },
   { id: 'comedy', name: 'Comedy', sort_order: 7 },
-  { id: 'cooking', name: 'Cooking', sort_order: 8 },
-  { id: 'tech', name: 'Tech', sort_order: 9 },
+  { id: 'podcasts', name: 'Podcasts', sort_order: 8 },
+  { id: 'cooking', name: 'Cooking', sort_order: 9 },
   { id: 'travel', name: 'Travel', sort_order: 10 },
-  { id: 'podcasts', name: 'Podcasts', sort_order: 11 },
+  { id: 'tech', name: 'Technology', sort_order: 11 },
   { id: 'fashion', name: 'Fashion', sort_order: 12 },
   { id: 'science', name: 'Science', sort_order: 13 },
 ]

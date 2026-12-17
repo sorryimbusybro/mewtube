@@ -43,8 +43,8 @@ export function MobileDrawer({ onClose, showModeBadge = false }: MobileDrawerPro
           </IconButton>
           <Logo showModeBadge={showModeBadge} />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Sidebar onNavigate={onClose} />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Sidebar inDrawer onNavigate={onClose} />
         </div>
       </div>
     </div>

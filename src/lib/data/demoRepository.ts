@@ -160,6 +160,19 @@ export class DemoRepository implements AppRepository {
     return [...DEMO_CATEGORIES].sort((a, b) => a.sort_order - b.sort_order)
   }
 
+  async listChannels(text?: string): Promise<Channel[]> {
+    await wait(80)
+    const terms = normalize(text ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+    const list = this.allChannels().filter((channel) => {
+      if (terms.length === 0) return true
+      const haystack = normalize(`${channel.name} ${channel.handle} ${channel.description ?? ''}`)
+      return terms.every((term) => haystack.includes(term))
+    })
+    return [...list].sort((a, b) => b.subscribers_count - a.subscribers_count)
+  }
+
   async listVideos(query: VideoQuery = {}): Promise<VideoWithChannel[]> {
     await wait()
     const {
