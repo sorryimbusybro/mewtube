@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clapperboard, ListVideo, Search, SearchX, UsersRound, WifiOff } from 'lucide-react'
+import { Clapperboard, ListVideo, Search, SearchX, SlidersHorizontal, UsersRound, WifiOff } from 'lucide-react'
 import type { Channel, PlaylistWithVideos, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
 import { formatCompactNumber, formatViews, timeAgo } from '@/lib/format'
@@ -14,13 +14,24 @@ import { VideoRow, VideoRowSkeleton } from '@/components/video/VideoRow'
 import { ChannelResultRow, ChannelRowSkeleton } from '@/components/video/ChannelResultRow'
 import { PlaylistResultRow, PlaylistRowSkeleton } from '@/components/video/PlaylistResultRow'
 
-type Filter = 'all' | 'videos' | 'shorts' | 'channels' | 'playlists'
+type Filter =
+  | 'all'
+  | 'shorts'
+  | 'unwatched'
+  | 'videos'
+  | 'recent'
+  | 'live'
+  | 'channels'
+  | 'playlists'
 type Sort = 'newest' | 'views'
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'videos', label: 'Videos' },
   { id: 'shorts', label: 'Shorts' },
+  { id: 'unwatched', label: 'Unwatched' },
+  { id: 'videos', label: 'Videos' },
+  { id: 'recent', label: 'Recently uploaded' },
+  { id: 'live', label: 'Live' },
   { id: 'channels', label: 'Channels' },
   { id: 'playlists', label: 'Playlists' },
 ]
@@ -243,13 +254,17 @@ export function ResultsPage() {
     }
   }, [userId, reloadKey])
 
-  const visibleVideos = useMemo(
-    () =>
-      sortVideoList(videos, sort).filter(
-        (video) => !hiddenIds.includes(video.id) && !hiddenChannels.includes(video.channel_id),
-      ),
-    [videos, sort, hiddenIds, hiddenChannels],
-  )
+  const visibleVideos = useMemo(() => {
+    const now = Date.now()
+    const weekAgo = now - 7 * 24 * 60 * 60 * 1000
+    return sortVideoList(videos, sort).filter((video) => {
+      if (hiddenIds.includes(video.id) || hiddenChannels.includes(video.channel_id)) return false
+      if (filter === 'unwatched' && (progress[video.id] ?? 0) > 0) return false
+      if (filter === 'recent' && new Date(video.published_at).getTime() < weekAgo) return false
+      if (filter === 'live' && video.category_id !== 'live') return false
+      return true
+    })
+  }, [videos, sort, hiddenIds, hiddenChannels, filter, progress])
 
   const visibleShorts = useMemo(
     () =>
@@ -317,7 +332,13 @@ export function ResultsPage() {
     )
   }
 
-  const isVideoTab = filter === 'all' || filter === 'videos' || filter === 'shorts'
+  const isVideoTab =
+    filter === 'all' ||
+    filter === 'videos' ||
+    filter === 'shorts' ||
+    filter === 'unwatched' ||
+    filter === 'recent' ||
+    filter === 'live'
   const activeLoading =
     filter === 'channels'
       ? channelsLoading
@@ -384,6 +405,15 @@ export function ResultsPage() {
             ))}
           </>
         )}
+        <button
+          type="button"
+          data-testid="search-filters-button"
+          aria-label="Filters"
+          className="bg-chip text-text hover:bg-chip-hover ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium"
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          Filters
+        </button>
       </div>
 
       {!activeLoading && !activeError && (

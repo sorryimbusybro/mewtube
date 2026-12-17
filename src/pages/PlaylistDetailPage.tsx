@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ListVideo, Play, Trash2, X } from 'lucide-react'
-import type { PlaylistWithVideos } from '@/types'
+import { ListVideo, Play, Shuffle, Share2, ThumbsUp, Trash2, X } from 'lucide-react'
+import type { PlaylistWithVideos, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
+import { appUrl } from '@/lib/url'
 import { formatDuration, formatViews, timeAgo } from '@/lib/format'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/auth-context'
 import { useToast } from '@/features/toast/toast-context'
+import { ShareDialog } from '@/features/share/ShareDialog'
 
 /** /playlist?list=ID (or /playlist/:playlistId) — Watch later, Liked videos and custom playlists. */
 export function PlaylistDetailPage() {
@@ -20,8 +22,12 @@ export function PlaylistDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
 
   const isSystem = playlistId === 'WL' || playlistId === 'LL'
+  const isLiked = playlistId === 'LL'
+  const isWatchLater = playlistId === 'WL'
 
   useEffect(() => {
     let cancelled = false
@@ -54,16 +60,23 @@ export function PlaylistDetailPage() {
     }
   }, [playlistId, isSystem, user, reloadKey])
 
-  const removeItem = async (videoId: string) => {
+  const removeItem = async (video: VideoWithChannel) => {
     if (!playlist) return
+    setRemoving(video.id)
     const previous = playlist
-    setPlaylist({ ...playlist, videos: playlist.videos.filter((v) => v.id !== videoId) })
+    setPlaylist({ ...playlist, videos: playlist.videos.filter((v) => v.id !== video.id) })
     try {
-      await repository.removeFromPlaylist(playlist.id, videoId)
-      showToast('Removed from playlist')
+      if (isLiked && user) {
+        await repository.setVideoReaction(user.id, video.id, null)
+      } else {
+        await repository.removeFromPlaylist(playlist.id, video.id)
+      }
+      showToast(isLiked ? 'Removed from Liked videos' : 'Removed from playlist')
     } catch {
       setPlaylist(previous)
       showToast('Could not remove the video')
+    } finally {
+      setRemoving(null)
     }
   }
 
@@ -76,6 +89,18 @@ export function PlaylistDetailPage() {
     } catch {
       showToast('Could not delete the playlist')
     }
+  }
+
+  const playAll = () => {
+    if (playlist?.videos[0]) {
+      navigate(`/watch?v=${encodeURIComponent(playlist.videos[0].id)}`)
+    }
+  }
+
+  const shuffle = () => {
+    if (!playlist || playlist.videos.length === 0) return
+    const pick = playlist.videos[Math.floor(Math.random() * playlist.videos.length)]
+    navigate(`/watch?v=${encodeURIComponent(pick.id)}`)
   }
 
   if (loading) {
@@ -138,34 +163,89 @@ export function PlaylistDetailPage() {
   }
 
   const canEdit = !isSystem && user?.id === playlist.user_id
+  const collage = playlist.videos.slice(0, 4)
 
   return (
     <div data-testid="playlist-page" className="mx-auto w-full max-w-4xl px-3 py-4 pb-12 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <div className="bg-chip flex aspect-video w-full max-w-[200px] shrink-0 items-center justify-center overflow-hidden rounded-xl">
-          {playlist.videos[0] ? (
-            <img src={playlist.videos[0].thumbnail_url} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <ListVideo size={40} className="text-text-secondary" aria-hidden="true" />
-          )}
-        </div>
+        {isLiked ? (
+          <div className="bg-chip grid aspect-video w-full max-w-[220px] shrink-0 grid-cols-2 gap-1 overflow-hidden rounded-xl p-1">
+            {collage.length > 0 ? (
+              collage.map((video) => (
+                <img
+                  key={video.id}
+                  src={video.thumbnail_url}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-video h-full w-full rounded-lg object-cover"
+                />
+              ))
+            ) : (
+              <span className="col-span-2 flex items-center justify-center">
+                <ThumbsUp size={40} className="text-text-secondary" aria-hidden="true" />
+              </span>
+            )}
+            {collage.length > 0 && collage.length < 4
+              ? Array.from({ length: 4 - collage.length }).map((_, index) => (
+                  <span
+                    key={`empty-${index}`}
+                    aria-hidden="true"
+                    className="bg-elevated aspect-video rounded-lg"
+                  />
+                ))
+              : null}
+          </div>
+        ) : (
+          <div className="bg-chip flex aspect-video w-full max-w-[220px] shrink-0 items-center justify-center overflow-hidden rounded-xl">
+            {playlist.videos[0] ? (
+              <img src={playlist.videos[0].thumbnail_url} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <ListVideo size={40} className="text-text-secondary" aria-hidden="true" />
+            )}
+          </div>
+        )}
+
         <div className="min-w-0 flex-1">
-          <h1 className="text-text text-2xl font-bold">{playlist.title}</h1>
+          <h1 className="text-text text-2xl font-bold sm:text-3xl">{playlist.title}</h1>
           <p className="text-text-secondary mt-1 text-sm">
-            {playlist.videos.length} {playlist.videos.length === 1 ? 'video' : 'videos'} ·{' '}
-            <span className="capitalize">{isSystem ? 'Private' : playlist.visibility}</span>
+            {isLiked ? 'Mewtube' : isWatchLater ? 'Private' : playlist.visibility} •{' '}
+            {playlist.videos.length} {playlist.videos.length === 1 ? 'video' : 'videos'}
           </p>
           {playlist.description && <p className="text-text-secondary mt-1 text-sm">{playlist.description}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {playlist.videos[0] && (
-              <Link
-                to={`/watch?v=${encodeURIComponent(playlist.videos[0].id)}`}
+              <button
+                type="button"
+                onClick={playAll}
                 data-testid="playlist-play-all"
                 className="bg-text text-bg inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium hover:opacity-90"
               >
                 <Play size={18} aria-hidden="true" />
                 Play all
-              </Link>
+              </button>
+            )}
+            {playlist.videos.length > 1 && (
+              <button
+                type="button"
+                onClick={shuffle}
+                data-testid="playlist-shuffle"
+                className="bg-chip hover:bg-chip-hover text-text inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium"
+              >
+                <Shuffle size={18} aria-hidden="true" />
+                Shuffle
+              </button>
+            )}
+            {playlist.videos.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                data-testid="playlist-share"
+                aria-label="Share playlist"
+                className="text-text hover:bg-hover inline-flex size-9 items-center justify-center rounded-full"
+              >
+                <Share2 size={18} aria-hidden="true" />
+              </button>
             )}
             {canEdit && (
               <>
@@ -173,7 +253,7 @@ export function PlaylistDetailPage() {
                   to="/playlists"
                   className="bg-chip hover:bg-chip-hover text-text inline-flex h-9 items-center rounded-full px-4 text-sm font-medium"
                 >
-                  Edit in Playlists
+                  Edit
                 </Link>
                 <button
                   type="button"
@@ -195,7 +275,11 @@ export function PlaylistDetailPage() {
           <EmptyState
             icon={<ListVideo size={40} strokeWidth={1.5} aria-hidden="true" />}
             title="This playlist is empty"
-            description="Use Save on any video to add it to a playlist."
+            description={
+              isLiked
+                ? 'Videos you like will show up here.'
+                : 'Use Save on any video to add it to a playlist.'
+            }
             action={
               <Link
                 to="/"
@@ -207,15 +291,19 @@ export function PlaylistDetailPage() {
           />
         ) : (
           playlist.videos.map((video, index) => (
-            <div key={video.id} data-testid="playlist-item" className="flex items-start gap-3 py-3">
-              <span className="text-text-secondary w-5 shrink-0 pt-6 text-center text-xs tabular-nums">
+            <div
+              key={video.id}
+              data-testid="playlist-item"
+              className="group flex items-start gap-3 py-3"
+            >
+              <span className="text-text-secondary w-6 shrink-0 pt-5 text-center text-sm tabular-nums">
                 {index + 1}
               </span>
               <Link
                 to={`/watch?v=${encodeURIComponent(video.id)}`}
                 className="bg-chip relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg sm:w-40"
               >
-                <img src={video.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <img src={video.thumbnail_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] leading-4 text-white tabular-nums">
                   {formatDuration(video.duration_seconds)}
                 </span>
@@ -227,17 +315,23 @@ export function PlaylistDetailPage() {
                 >
                   {video.title}
                 </Link>
-                <p className="text-text-secondary mt-1 text-xs sm:text-sm">{video.channel.name}</p>
+                <Link
+                  to={`/channel/${encodeURIComponent(video.channel_id)}`}
+                  className="text-text-secondary hover:text-text mt-1 block text-xs sm:text-sm"
+                >
+                  {video.channel.name}
+                </Link>
                 <p className="text-text-secondary text-xs sm:text-sm">
-                  {formatViews(video.views_count)} · {timeAgo(video.published_at)}
+                  {formatViews(video.views_count)} • {timeAgo(video.published_at)}
                 </p>
               </div>
               <button
                 type="button"
                 aria-label={`Remove ${video.title} from playlist`}
                 data-testid="playlist-remove"
-                onClick={() => void removeItem(video.id)}
-                className="text-text hover:bg-hover inline-flex size-8 shrink-0 items-center justify-center rounded-full"
+                disabled={removing === video.id}
+                onClick={() => void removeItem(video)}
+                className="text-text hover:bg-hover inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -245,6 +339,14 @@ export function PlaylistDetailPage() {
           ))
         )}
       </div>
+
+      {shareOpen && playlist.videos[0] && (
+        <ShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          url={appUrl(`/playlist?list=${encodeURIComponent(playlistId)}`)}
+        />
+      )}
     </div>
   )
 }
