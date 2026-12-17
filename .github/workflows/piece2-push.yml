@@ -1,0 +1,33 @@
+name: Piece 2 push
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Tarball URL
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply tarball
+        env:
+          TARBALL_URL: ${{ inputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -A "Mozilla/5.0" "$TARBALL_URL" -o /tmp/piece2.tgz
+          echo "bad3bf0ec5aa6c103b890293fbe7d33310b35ebaf761d8bcf77a3c46dbdaa7bc  /tmp/piece2.tgz" | sha256sum -c -
+          tar -xzf /tmp/piece2.tgz -C .
+          git config user.name "Mewtube"
+          git config user.email "mewtube@users.noreply.github.com"
+          git add -A
+          git commit -m "UI clone pass piece 2: Shorts swipe fix, controls audit, watch page, dialogs, channel pages"
+          git push origin HEAD:main
