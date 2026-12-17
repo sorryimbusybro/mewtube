@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ListVideo, Play, Shuffle, Share2, ThumbsUp, Trash2, X } from 'lucide-react'
+import { ListVideo, MoreVertical, Play, Shuffle, Share2, ThumbsUp, Trash2, X } from 'lucide-react'
+import { useClickOutside } from '@/hooks/useClickOutside'
 import type { PlaylistWithVideos, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
 import { appUrl } from '@/lib/url'
@@ -24,6 +25,10 @@ export function PlaylistDetailPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [shareOpen, setShareOpen] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [menuVideoId, setMenuVideoId] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useClickOutside(menuRef, () => setMenuVideoId(null), menuVideoId !== null)
 
   const isSystem = playlistId === 'WL' || playlistId === 'LL'
   const isLiked = playlistId === 'LL'
@@ -169,9 +174,23 @@ export function PlaylistDetailPage() {
     <div data-testid="playlist-page" className="mx-auto w-full max-w-4xl px-3 py-4 pb-12 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         {isLiked ? (
-          <div className="bg-chip grid aspect-video w-full max-w-[220px] shrink-0 grid-cols-2 gap-1 overflow-hidden rounded-xl p-1">
-            {collage.length > 0 ? (
-              collage.map((video) => (
+          collage.length === 0 ? (
+            <div className="bg-chip flex aspect-video w-full max-w-[220px] shrink-0 items-center justify-center overflow-hidden rounded-xl">
+              <ThumbsUp size={40} className="text-text-secondary" aria-hidden="true" />
+            </div>
+          ) : collage.length === 1 ? (
+            <div className="bg-chip relative aspect-video w-full max-w-[220px] shrink-0 overflow-hidden rounded-xl">
+              <img
+                src={collage[0].thumbnail_url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="bg-chip grid aspect-video w-full max-w-[220px] shrink-0 grid-cols-2 gap-1 overflow-hidden rounded-xl p-1">
+              {collage.map((video) => (
                 <img
                   key={video.id}
                   src={video.thumbnail_url}
@@ -180,22 +199,18 @@ export function PlaylistDetailPage() {
                   decoding="async"
                   className="aspect-video h-full w-full rounded-lg object-cover"
                 />
-              ))
-            ) : (
-              <span className="col-span-2 flex items-center justify-center">
-                <ThumbsUp size={40} className="text-text-secondary" aria-hidden="true" />
-              </span>
-            )}
-            {collage.length > 0 && collage.length < 4
-              ? Array.from({ length: 4 - collage.length }).map((_, index) => (
-                  <span
-                    key={`empty-${index}`}
-                    aria-hidden="true"
-                    className="bg-elevated aspect-video rounded-lg"
-                  />
-                ))
-              : null}
-          </div>
+              ))}
+              {collage.length === 3
+                ? Array.from({ length: 1 }).map((_, index) => (
+                    <span
+                      key={`empty-${index}`}
+                      aria-hidden="true"
+                      className="bg-elevated aspect-video rounded-lg"
+                    />
+                  ))
+                : null}
+            </div>
+          )
         ) : (
           <div className="bg-chip flex aspect-video w-full max-w-[220px] shrink-0 items-center justify-center overflow-hidden rounded-xl">
             {playlist.videos[0] ? (
@@ -325,16 +340,41 @@ export function PlaylistDetailPage() {
                   {formatViews(video.views_count)} • {timeAgo(video.published_at)}
                 </p>
               </div>
-              <button
-                type="button"
-                aria-label={`Remove ${video.title} from playlist`}
-                data-testid="playlist-remove"
-                disabled={removing === video.id}
-                onClick={() => void removeItem(video)}
-                className="text-text hover:bg-hover inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+              <div
+                ref={menuVideoId === video.id ? menuRef : null}
+                className="relative shrink-0"
               >
-                <X size={18} aria-hidden="true" />
-              </button>
+                <button
+                  type="button"
+                  aria-label={`More actions for ${video.title}`}
+                  data-testid="playlist-menu-button"
+                  onClick={() =>
+                    setMenuVideoId((current) => (current === video.id ? null : video.id))
+                  }
+                  className="text-text hover:bg-hover inline-flex size-8 items-center justify-center rounded-full"
+                >
+                  <MoreVertical size={18} aria-hidden="true" />
+                </button>
+                {menuVideoId === video.id && (
+                  <div
+                    role="menu"
+                    data-testid="playlist-menu"
+                    className="bg-menu shadow-menu animate-pop-in absolute top-9 right-0 z-[60] w-56 rounded-xl py-1.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="playlist-remove"
+                      disabled={removing === video.id}
+                      onClick={() => void removeItem(video)}
+                      className="text-text hover:bg-menu-hover flex h-9 w-full items-center gap-3 px-4 text-left text-sm disabled:opacity-50"
+                    >
+                      <X size={18} aria-hidden="true" />
+                      {isLiked ? 'Remove from Liked videos' : 'Remove from playlist'}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ))
         )}

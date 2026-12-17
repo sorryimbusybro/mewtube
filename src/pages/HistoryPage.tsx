@@ -264,7 +264,7 @@ export function HistoryPage() {
                       <article
                         key={item.video_id}
                         data-testid="history-item"
-                        className="group flex flex-col gap-3 sm:flex-row sm:gap-4"
+                        className="group grid grid-cols-1 gap-3 sm:grid-cols-[360px_minmax(0,1fr)] sm:gap-4"
                       >
                         <Link
                           to={`/watch?v=${encodeURIComponent(item.video_id)}`}

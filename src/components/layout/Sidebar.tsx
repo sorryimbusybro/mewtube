@@ -239,6 +239,34 @@ export function Sidebar({ collapsed = false, sticky = false, inDrawer = false, o
   const youItems = yourChannelItem ? [yourChannelItem, ...YOU_NAV] : YOU_NAV
   const visibleSubs = showAllSubs ? subChannels : subChannels.slice(0, 5)
   const hasMoreSubs = subChannels.length > 5
+  const signedOutRail = !user && !inDrawer
+
+  if (signedOutRail) {
+    const railClass = inDrawer
+      ? 'bg-bg w-full pb-6'
+      : 'bg-bg h-[calc(100dvh-56px)] w-[72px] shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain pt-3 pb-6'
+    return (
+      <nav aria-label="Main navigation" data-testid="sidebar-rail" className={railClass}>
+        {PRIMARY_NAV.map((item) => (
+          <RailItem
+            key={item.id}
+            item={item}
+            active={isNavItemActive(item, location.pathname, location.search)}
+            onNavigate={onNavigate}
+          />
+        ))}
+        <hr className="border-divider mx-4 my-2" />
+        <RailRow
+          to="/signin"
+          label="You"
+          icon={CircleUserRound}
+          testId="nav-signin"
+          tone="link"
+          onNavigate={onNavigate}
+        />
+      </nav>
+    )
+  }
 
   const navClass = inDrawer
     ? 'bg-bg w-full pb-6'

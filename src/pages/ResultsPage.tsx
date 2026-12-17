@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clapperboard, ListVideo, Search, SearchX, SlidersHorizontal, UsersRound, WifiOff } from 'lucide-react'
+import { Clapperboard, ListVideo, Search, SearchX, SlidersHorizontal, UsersRound, WifiOff, X } from 'lucide-react'
 import type { Channel, PlaylistWithVideos, VideoWithChannel } from '@/types'
 import { repository } from '@/lib/data'
 import { formatCompactNumber, formatViews, timeAgo } from '@/lib/format'
@@ -136,6 +136,25 @@ export function ResultsPage() {
   const [hiddenChannels, setHiddenChannels] = useState<string[]>(() => getHiddenChannelIds())
   const progress = useWatchProgress()
 
+  type UploadDateFilter = 'any' | 'hour' | 'today' | 'week' | 'month' | 'year'
+  type TypeFilter = 'all' | 'video' | 'channel' | 'playlist'
+  type DurationFilter = 'any' | 'short' | 'medium' | 'long'
+  interface SearchFilters {
+    uploadDate: UploadDateFilter
+    type: TypeFilter
+    duration: DurationFilter
+    liveOnly: boolean
+  }
+  const defaultFilters: SearchFilters = {
+    uploadDate: 'any',
+    type: 'all',
+    duration: 'any',
+    liveOnly: false,
+  }
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [draftFilters, setDraftFilters] = useState<SearchFilters>(defaultFilters)
+  const [appliedFilters, setAppliedFilters] = useState<SearchFilters>(defaultFilters)
+
   // A new query starts on All + Newest.
   useEffect(() => {
     setFilter('all')
@@ -262,17 +281,67 @@ export function ResultsPage() {
       if (filter === 'unwatched' && (progress[video.id] ?? 0) > 0) return false
       if (filter === 'recent' && new Date(video.published_at).getTime() < weekAgo) return false
       if (filter === 'live' && video.category_id !== 'live') return false
+      if (appliedFilters.type !== 'all' && appliedFilters.type !== 'video') return false
+      if (appliedFilters.liveOnly && video.category_id !== 'live') return false
+      if (appliedFilters.duration !== 'any') {
+        const seconds = video.duration_seconds || 0
+        if (appliedFilters.duration === 'short' && !(seconds > 0 && seconds < 240)) return false
+        if (appliedFilters.duration === 'medium' && !(seconds >= 240 && seconds <= 1200)) return false
+        if (appliedFilters.duration === 'long' && !(seconds > 1200)) return false
+      }
+      if (appliedFilters.uploadDate !== 'any') {
+        const age = Date.now() - new Date(video.published_at).getTime()
+        const limit =
+          appliedFilters.uploadDate === 'hour'
+            ? 3600000
+            : appliedFilters.uploadDate === 'today'
+              ? 86400000
+              : appliedFilters.uploadDate === 'week'
+                ? 604800000
+                : appliedFilters.uploadDate === 'month'
+                  ? 2592000000
+                  : 31536000000
+        if (age > limit) return false
+      }
       return true
     })
-  }, [videos, sort, hiddenIds, hiddenChannels, filter, progress])
+  }, [videos, sort, hiddenIds, hiddenChannels, filter, progress, appliedFilters])
 
   const visibleShorts = useMemo(
     () =>
-      sortVideoList(shorts, sort).filter(
-        (short) => !hiddenIds.includes(short.id) && !hiddenChannels.includes(short.channel_id),
-      ),
-    [shorts, sort, hiddenIds, hiddenChannels],
+      sortVideoList(shorts, sort).filter((short) => {
+        if (hiddenIds.includes(short.id) || hiddenChannels.includes(short.channel_id)) return false
+        if (appliedFilters.type !== 'all' && appliedFilters.type !== 'video') return false
+        if (appliedFilters.liveOnly && short.category_id !== 'live') return false
+        if (appliedFilters.duration !== 'any') {
+          const seconds = short.duration_seconds || 0
+          if (appliedFilters.duration === 'short' && !(seconds > 0 && seconds < 240)) return false
+          if (appliedFilters.duration === 'medium' && !(seconds >= 240 && seconds <= 1200)) return false
+          if (appliedFilters.duration === 'long' && !(seconds > 1200)) return false
+        }
+        if (appliedFilters.uploadDate !== 'any') {
+          const age = Date.now() - new Date(short.published_at).getTime()
+          const limit =
+            appliedFilters.uploadDate === 'hour'
+              ? 3600000
+              : appliedFilters.uploadDate === 'today'
+                ? 86400000
+                : appliedFilters.uploadDate === 'week'
+                  ? 604800000
+                  : appliedFilters.uploadDate === 'month'
+                    ? 2592000000
+                    : 31536000000
+          if (age > limit) return false
+        }
+        return true
+      }),
+    [shorts, sort, hiddenIds, hiddenChannels, appliedFilters],
   )
+
+  const filteredChannels =
+    appliedFilters.type === 'all' || appliedFilters.type === 'channel' ? channels : []
+  const filteredPlaylists =
+    appliedFilters.type === 'all' || appliedFilters.type === 'playlist' ? playlists : []
 
   const handleHidden = useCallback((videoId: string, channelId?: string) => {
     setHiddenIds((ids) => (ids.includes(videoId) ? ids : [...ids, videoId]))
@@ -409,6 +478,11 @@ export function ResultsPage() {
           type="button"
           data-testid="search-filters-button"
           aria-label="Filters"
+          aria-expanded={filtersOpen}
+          onClick={() => {
+            setDraftFilters(appliedFilters)
+            setFiltersOpen(true)
+          }}
           className="bg-chip text-text hover:bg-chip-hover ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium"
         >
           <SlidersHorizontal size={16} aria-hidden="true" />
@@ -473,7 +547,7 @@ export function ResultsPage() {
           }
         />
       ) : filter === 'channels' ? (
-        channels.length === 0 ? (
+        filteredChannels.length === 0 ? (
           <EmptyState
             icon={<UsersRound size={44} strokeWidth={1.5} aria-hidden="true" />}
             title={`No channels found for “${query}”`}
@@ -481,7 +555,7 @@ export function ResultsPage() {
           />
         ) : (
           <div data-testid="channel-results" className="flex flex-col gap-6">
-            {channels.map((channel) => (
+            {filteredChannels.map((channel) => (
               <ChannelResultRow
                 key={channel.id}
                 channel={channel}
@@ -492,7 +566,7 @@ export function ResultsPage() {
           </div>
         )
       ) : filter === 'playlists' ? (
-        playlists.length === 0 ? (
+        filteredPlaylists.length === 0 ? (
           <EmptyState
             icon={<ListVideo size={44} strokeWidth={1.5} aria-hidden="true" />}
             title={`No playlists found for “${query}”`}
@@ -504,7 +578,7 @@ export function ResultsPage() {
           />
         ) : (
           <div data-testid="playlist-results" className="flex flex-col gap-4">
-            {playlists.map((playlist) => (
+            {filteredPlaylists.map((playlist) => (
               <PlaylistResultRow key={playlist.id} playlist={playlist} />
             ))}
           </div>
@@ -550,6 +624,167 @@ export function ResultsPage() {
               onHidden={handleHidden}
             />
           ))}
+        </div>
+      )}
+
+      {filtersOpen && (
+        <div
+          data-testid="search-filters-panel"
+          className="fixed inset-0 z-50 flex justify-end bg-black/40"
+          onClick={() => {
+            setDraftFilters(appliedFilters)
+            setFiltersOpen(false)
+          }}
+        >
+          <aside
+            className="bg-bg h-full w-full max-w-sm overflow-y-auto border-l border-border p-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-text text-lg font-semibold">Filters</h2>
+              <button
+                type="button"
+                aria-label="Close filters"
+                onClick={() => {
+                  setDraftFilters(appliedFilters)
+                  setFiltersOpen(false)
+                }}
+                className="text-text hover:bg-hover inline-flex size-9 items-center justify-center rounded-full"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <section className="mt-5">
+              <h3 className="text-text text-sm font-semibold">Upload date</h3>
+              <div className="mt-2 flex flex-col gap-2">
+                {[
+                  { value: 'any', label: 'Any time' },
+                  { value: 'hour', label: 'Last hour' },
+                  { value: 'today', label: 'Today' },
+                  { value: 'week', label: 'This week' },
+                  { value: 'month', label: 'This month' },
+                  { value: 'year', label: 'This year' },
+                ].map((option) => (
+                  <label key={option.value} className="text-text flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="upload-date"
+                      checked={draftFilters.uploadDate === option.value}
+                      onChange={() =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          uploadDate: option.value as UploadDateFilter,
+                        }))
+                      }
+                      className="accent-link size-4"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-5">
+              <h3 className="text-text text-sm font-semibold">Type</h3>
+              <div className="mt-2 flex flex-col gap-2">
+                {[
+                  { value: 'all', label: 'All' },
+                  { value: 'video', label: 'Video' },
+                  { value: 'channel', label: 'Channel' },
+                  { value: 'playlist', label: 'Playlist' },
+                ].map((option) => (
+                  <label key={option.value} className="text-text flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="result-type"
+                      checked={draftFilters.type === option.value}
+                      onChange={() =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          type: option.value as TypeFilter,
+                        }))
+                      }
+                      className="accent-link size-4"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-5">
+              <h3 className="text-text text-sm font-semibold">Duration</h3>
+              <div className="mt-2 flex flex-col gap-2">
+                {[
+                  { value: 'any', label: 'Any' },
+                  { value: 'short', label: 'Under 4 minutes' },
+                  { value: 'medium', label: '4-20 minutes' },
+                  { value: 'long', label: 'Over 20 minutes' },
+                ].map((option) => (
+                  <label key={option.value} className="text-text flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="duration"
+                      checked={draftFilters.duration === option.value}
+                      onChange={() =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          duration: option.value as DurationFilter,
+                        }))
+                      }
+                      className="accent-link size-4"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-5">
+              <h3 className="text-text text-sm font-semibold">Features</h3>
+              <div className="mt-2 flex flex-col gap-2">
+                <label className="text-text flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draftFilters.liveOnly}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        liveOnly: event.target.checked,
+                      }))
+                    }
+                    className="accent-link size-4"
+                  />
+                  Live
+                </label>
+              </div>
+            </section>
+
+            <div className="mt-6 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftFilters(appliedFilters)
+                  setFiltersOpen(false)
+                }}
+                className="bg-chip hover:bg-chip-hover text-text h-9 flex-1 rounded-full text-sm font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="search-filters-apply"
+                onClick={() => {
+                  setAppliedFilters(draftFilters)
+                  setFiltersOpen(false)
+                }}
+                className="bg-link text-bg h-9 flex-1 rounded-full text-sm font-medium hover:opacity-90"
+              >
+                Apply
+              </button>
+            </div>
+          </aside>
         </div>
       )}
     </div>
