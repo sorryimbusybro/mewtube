@@ -68,4 +68,4 @@ For GitHub Pages, add the two values as repository secrets named `VITE_SUPABASE_
 
 ## License
 
-Private project. Demo videos are public sample files by their owners.
+Open source. Anyone can read, use and share the code. The demo videos belong to their own owners.
