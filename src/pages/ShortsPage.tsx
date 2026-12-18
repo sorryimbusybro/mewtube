@@ -45,7 +45,9 @@ function ShortSlide({ video, active, reaction, likesCount, onLike, onDislike, on
     if (active) {
       // The next slide is already mounted and preloaded. Do not change `preload`
       // or swap the poster here: that causes the one-second flash on swipe.
-      if (el.readyState > 0 && el.currentTime > 0.05) {
+      // Do not seek to 0 on activation: looping handles repeats, and we only
+      // reset the playhead when the previous playback actually ended.
+      if (el.ended) {
         try {
           el.currentTime = 0
         } catch {
@@ -122,7 +124,6 @@ function ShortSlide({ video, active, reaction, likesCount, onLike, onDislike, on
         <video
           ref={videoRef}
           src={video.video_url}
-          poster={video.thumbnail_url}
           muted={muted}
           loop
           playsInline
@@ -259,6 +260,7 @@ export function ShortsPage() {
   const shortIdRef = useRef(shortId)
   const initialShortIdRef = useRef(shortId)
   const rafRef = useRef<number | null>(null)
+  const settleTimerRef = useRef<number | null>(null)
   const [shorts, setShorts] = useState<VideoWithChannel[]>([])
   const [loading, setLoading] = useState(true)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -348,6 +350,7 @@ export function ShortsPage() {
   useEffect(
     () => () => {
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current)
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
     },
     [],
   )
@@ -398,23 +401,38 @@ export function ShortsPage() {
     }
   }
 
-  const handleScroll = useCallback(() => {
-    if (rafRef.current !== null) return
-    rafRef.current = window.requestAnimationFrame(() => {
-      rafRef.current = null
-      const scroller = scrollerRef.current
-      if (!scroller || shorts.length === 0) return
-      const raw = Math.round(scroller.scrollTop / Math.max(1, scroller.clientHeight))
-      const index = Math.max(0, Math.min(shorts.length - 1, raw))
-      if (index === activeIndexRef.current) return
-      activeIndexRef.current = index
-      setActiveIndex(index)
-      const active = shorts[index]
-      if (active && shortIdRef.current !== active.id) {
-        navigate(`/shorts/${encodeURIComponent(active.id)}`, { replace: true })
-      }
-    })
+  const settleActive = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    const scroller = scrollerRef.current
+    if (!scroller || shorts.length === 0) return
+    const raw = Math.round(scroller.scrollTop / Math.max(1, scroller.clientHeight))
+    const index = Math.max(0, Math.min(shorts.length - 1, raw))
+    if (index === activeIndexRef.current) return
+    activeIndexRef.current = index
+    setActiveIndex(index)
+    const active = shorts[index]
+    if (active && shortIdRef.current !== active.id) {
+      navigate(`/shorts/${encodeURIComponent(active.id)}`, { replace: true })
+    }
   }, [navigate, shorts])
+
+  const handleScroll = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+    }
+    settleTimerRef.current = window.setTimeout(settleActive, 120)
+  }, [settleActive])
+
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const onScrollEnd = () => settleActive()
+    scroller.addEventListener('scrollend', onScrollEnd)
+    return () => scroller.removeEventListener('scrollend', onScrollEnd)
+  }, [settleActive, shorts.length])
 
   const scrollToIndex = useCallback(
     (index: number) => {

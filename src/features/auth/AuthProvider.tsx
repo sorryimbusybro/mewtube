@@ -109,7 +109,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           data: { display_name: displayName?.trim() || email.split('@')[0] },
-          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          emailRedirectTo:
+            typeof window !== 'undefined'
+              ? `${window.location.origin}${import.meta.env.BASE_URL}`
+              : undefined,
         },
       })
       if (error) return { error: error.message }
@@ -175,8 +178,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email: email.trim(),
-        options: { emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined },
+        options: {
+          emailRedirectTo:
+            typeof window !== 'undefined'
+              ? `${window.location.origin}${import.meta.env.BASE_URL}`
+              : undefined,
+        },
       })
+      return { error: error?.message ?? null }
+    },
+    [isDemo],
+  )
+
+  const resetPassword = useCallback<AuthContextValue['resetPassword']>(
+    async (email): Promise<AuthResult> => {
+      if (isDemo) {
+        return { error: 'Password reset by email needs Supabase. Use demo sign in instead.' }
+      }
+      if (!supabase) return { error: 'Supabase is not configured.' }
+      const redirectTo =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${import.meta.env.BASE_URL}reset-password`
+          : undefined
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo,
+      })
+      return { error: error?.message ?? null }
+    },
+    [isDemo],
+  )
+
+  const updatePassword = useCallback<AuthContextValue['updatePassword']>(
+    async (password): Promise<AuthResult> => {
+      if (isDemo) {
+        return { error: 'Password reset needs Supabase. Use demo sign in instead.' }
+      }
+      if (!supabase) return { error: 'Supabase is not configured.' }
+      const { error } = await supabase.auth.updateUser({ password })
       return { error: error?.message ?? null }
     },
     [isDemo],
@@ -194,8 +232,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       updateProfile,
       resendConfirmation,
+      resetPassword,
+      updatePassword,
     }),
-    [user, initializing, isDemo, signIn, signUp, signInDemo, signOut, updateProfile, resendConfirmation],
+    [user, initializing, isDemo, signIn, signUp, signInDemo, signOut, updateProfile, resendConfirmation, resetPassword, updatePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

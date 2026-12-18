@@ -21,6 +21,9 @@ import { ShortsPage } from '@/pages/ShortsPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignUpPage } from '@/pages/SignUpPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { InfoPage } from '@/pages/InfoPage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 
 /** Scroll to the top when the route (path or query) changes. */
 function ScrollToTop() {
@@ -59,7 +62,21 @@ export default function App() {
               <Route path="upload" element={<UploadPage />} />
               <Route path="signin" element={<SignInPage />} />
               <Route path="signup" element={<SignUpPage />} />
+              <Route path="forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="reset-password" element={<ResetPasswordPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="about" element={<InfoPage slug="about" />} />
+              <Route path="press" element={<InfoPage slug="press" />} />
+              <Route path="copyright" element={<InfoPage slug="copyright" />} />
+              <Route path="contact" element={<InfoPage slug="contact" />} />
+              <Route path="creators" element={<InfoPage slug="creators" />} />
+              <Route path="advertise" element={<InfoPage slug="advertise" />} />
+              <Route path="developers" element={<InfoPage slug="developers" />} />
+              <Route path="terms" element={<InfoPage slug="terms" />} />
+              <Route path="privacy" element={<InfoPage slug="privacy" />} />
+              <Route path="policy" element={<InfoPage slug="policy" />} />
+              <Route path="how-it-works" element={<InfoPage slug="how-it-works" />} />
+              <Route path="test-features" element={<InfoPage slug="test-features" />} />
               <Route path="channel/:channelId" element={<ChannelPage />} />
               <Route path="shorts" element={<ShortsPage />} />
               <Route path="shorts/:shortId" element={<ShortsPage />} />

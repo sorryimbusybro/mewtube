@@ -30,22 +30,22 @@ interface SidebarProps {
   onNavigate?: () => void
 }
 
-const FOOTER_GROUPS: { label: string; feature: string }[][] = [
+const FOOTER_GROUPS: { label: string; to: string }[][] = [
   [
-    { label: 'About', feature: 'about' },
-    { label: 'Press', feature: 'press' },
-    { label: 'Copyright', feature: 'copyright' },
-    { label: 'Contact us', feature: 'contact' },
-    { label: 'Creators', feature: 'creators' },
-    { label: 'Advertise', feature: 'advertise' },
-    { label: 'Developers', feature: 'developers' },
+    { label: 'About', to: '/about' },
+    { label: 'Press', to: '/press' },
+    { label: 'Copyright', to: '/copyright' },
+    { label: 'Contact us', to: '/contact' },
+    { label: 'Creators', to: '/creators' },
+    { label: 'Advertise', to: '/advertise' },
+    { label: 'Developers', to: '/developers' },
   ],
   [
-    { label: 'Terms', feature: 'terms' },
-    { label: 'Privacy', feature: 'privacy' },
-    { label: 'Policy & Safety', feature: 'policy' },
-    { label: 'How Mewtube works', feature: 'how-it-works' },
-    { label: 'Test new features', feature: 'test-features' },
+    { label: 'Terms', to: '/terms' },
+    { label: 'Privacy', to: '/privacy' },
+    { label: 'Policy & Safety', to: '/policy' },
+    { label: 'How Mewtube works', to: '/how-it-works' },
+    { label: 'Test new features', to: '/test-features' },
   ],
 ]
 
@@ -435,8 +435,8 @@ export function Sidebar({ collapsed = false, sticky = false, inDrawer = false, o
           <p key={index} className={index === 0 ? 'flex flex-wrap gap-x-2' : 'mt-2 flex flex-wrap gap-x-2'}>
             {group.map((link) => (
               <Link
-                key={link.feature}
-                to={`/coming-soon?feature=${link.feature}`}
+                key={link.to}
+                to={link.to}
                 onClick={onNavigate}
                 className="hover:text-text"
               >
@@ -445,7 +445,7 @@ export function Sidebar({ collapsed = false, sticky = false, inDrawer = false, o
             ))}
           </p>
         ))}
-        <p className="mt-3">© 2026 Mewtube</p>
+        <p className="mt-3">© 2026 Mewtube · Built by Manish</p>
       </footer>
     </nav>
   )

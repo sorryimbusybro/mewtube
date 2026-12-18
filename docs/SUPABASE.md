@@ -75,6 +75,16 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOi...your-anon-key...
 
 Same variables for a production build: set them in your host's environment settings before running `npm run build`.
 
+## 4b. GitHub Pages demo with your own Supabase
+
+To use Supabase in the GitHub Pages build without committing keys:
+
+1. Open the repository on GitHub, then **Settings → Secrets and variables → Actions**.
+2. Add repository secrets named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Re-run the deploy workflow with a push to `main` or **Run workflow**.
+
+Forks without these secrets keep building in demo mode. The anon key is public in the built frontend by design. Never add the `service_role` key.
+
 ## 5. Enable email auth
 
 1. Open **Authentication → Providers** (or **Sign In / Providers**) and make sure **Email** is enabled.
@@ -90,10 +100,12 @@ Open **Authentication → URL Configuration**:
 - **Redirect URLs:** add every origin you use:
   - `http://localhost:3000`
   - `http://localhost:3000/**`
+  - `http://localhost:3000/mewtube/**`
   - `http://localhost:4173/**` (if you use `npm run preview`)
+  - `https://sorryimbusybro.github.io/mewtube/**`
   - your production URL, for example `https://mewtube.example.com/**`
 
-`signUp` passes `emailRedirectTo: window.location.origin`, so confirmation links come back to the origin the user signed up from. Origins that are not listed are rejected by Supabase.
+`signUp` and the password reset flow pass `emailRedirectTo: window.location.origin + import.meta.env.BASE_URL` (with `reset-password` for reset links), so links come back to the app origin and base path. Origins that are not listed are rejected by Supabase.
 
 ## 7. Try it
 

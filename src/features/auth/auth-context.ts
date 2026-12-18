@@ -27,6 +27,10 @@ export interface AuthContextValue {
   updateProfile: (input: UpdateProfileInput) => Promise<AuthResult>
   /** Supabase mode only: send the sign-up confirmation email again. */
   resendConfirmation: (email: string) => Promise<AuthResult>
+  /** Supabase mode only: email a password reset link. */
+  resetPassword: (email: string) => Promise<AuthResult>
+  /** Supabase mode only: set a new password from a recovery session. */
+  updatePassword: (password: string) => Promise<AuthResult>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

@@ -176,6 +176,16 @@ export function SignInPage() {
             testId="auth-password-input"
           />
 
+          <div className="flex justify-end">
+            <Link
+              to={`/forgot-password${nextQuery}`}
+              data-testid="signin-forgot-password-link"
+              className="text-link text-sm font-medium hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <p
               role="alert"
