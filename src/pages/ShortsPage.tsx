@@ -259,6 +259,8 @@ export function ShortsPage() {
   const activeIndexRef = useRef(0)
   const shortIdRef = useRef(shortId)
   const initialShortIdRef = useRef(shortId)
+  const lastNavigatedIdRef = useRef<string | null>(null)
+  const prevShortIdRef = useRef(shortId)
   const rafRef = useRef<number | null>(null)
   const settleTimerRef = useRef<number | null>(null)
   const [shorts, setShorts] = useState<VideoWithChannel[]>([])
@@ -314,15 +316,24 @@ export function ShortsPage() {
   }, [loading, shorts.length])
 
   // External URL changes (sidebar link, back/forward) jump without rebuilding.
+  // Ignore a param value this page just wrote during a settled swipe, and ignore
+  // a re-render that carries the same param, so scroll cannot jump back.
   useEffect(() => {
     if (loading || shorts.length === 0) return
     const target = shortId ?? shorts[0]?.id
     if (!target) return
+    const scroller = scrollerRef.current
+    if (lastNavigatedIdRef.current === target) {
+      lastNavigatedIdRef.current = null
+      prevShortIdRef.current = target
+      return
+    }
+    if (prevShortIdRef.current === target) return
+    prevShortIdRef.current = target
     const index = shorts.findIndex((v) => v.id === target)
     if (index < 0 || index === activeIndexRef.current) return
     activeIndexRef.current = index
     setActiveIndex(index)
-    const scroller = scrollerRef.current
     if (scroller) scroller.scrollTop = index * scroller.clientHeight
   }, [shortId, loading, shorts])
 
@@ -401,7 +412,7 @@ export function ShortsPage() {
     }
   }
 
-  const settleActive = useCallback(() => {
+    const settleActive = useCallback(() => {
     if (settleTimerRef.current !== null) {
       window.clearTimeout(settleTimerRef.current)
       settleTimerRef.current = null
@@ -415,6 +426,7 @@ export function ShortsPage() {
     setActiveIndex(index)
     const active = shorts[index]
     if (active && shortIdRef.current !== active.id) {
+      lastNavigatedIdRef.current = active.id
       navigate(`/shorts/${encodeURIComponent(active.id)}`, { replace: true })
     }
   }, [navigate, shorts])
