@@ -259,8 +259,8 @@ export function ShortsPage() {
   const activeIndexRef = useRef(0)
   const shortIdRef = useRef(shortId)
   const initialShortIdRef = useRef(shortId)
-  const lastNavigatedIdRef = useRef<string | null>(null)
-  const prevShortIdRef = useRef(shortId)
+  const navigateRef = useRef(navigate)
+  const didInitRedirectRef = useRef(false)
   const rafRef = useRef<number | null>(null)
   const settleTimerRef = useRef<number | null>(null)
   const [shorts, setShorts] = useState<VideoWithChannel[]>([])
@@ -270,6 +270,10 @@ export function ShortsPage() {
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({})
 
   shortIdRef.current = shortId
+
+  useEffect(() => {
+    navigateRef.current = navigate
+  }, [navigate])
 
   // Load the list once. URL changes from swiping must not refetch the list or
   // reset the scroll position — that was the flash on every swipe.
@@ -292,8 +296,11 @@ export function ShortsPage() {
         setLikeCounts(Object.fromEntries(list.map((v) => [v.id, v.likes_count])))
         setShorts(list)
         setLoading(false)
-        if (!requested || found < 0) {
-          navigate(`/shorts/${encodeURIComponent(list[0].id)}`, { replace: true })
+        // Redirect to the first short only on the initial mount when no valid
+        // short id was present. Never do this again after mount.
+        if ((!requested || found < 0) && !didInitRedirectRef.current) {
+          didInitRedirectRef.current = true
+          navigateRef.current(`/shorts/${encodeURIComponent(list[0].id)}`, { replace: true })
         }
       })
       .catch(() => {
@@ -304,7 +311,7 @@ export function ShortsPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [])
 
   // Put the deep-linked short in place before the first paint of the list.
   useLayoutEffect(() => {
@@ -318,20 +325,18 @@ export function ShortsPage() {
   // External URL changes (sidebar link, back/forward) jump without rebuilding.
   // Ignore a param value this page just wrote during a settled swipe, and ignore
   // a re-render that carries the same param, so scroll cannot jump back.
+  // External URL changes (sidebar link, back/forward) jump without rebuilding.
+  // Base the check on the actual current shortId param and the active short id,
+  // not on an initial ref, so a swipe that already updated activeIndex is ignored.
   useEffect(() => {
     if (loading || shorts.length === 0) return
     const target = shortId ?? shorts[0]?.id
     if (!target) return
+    const activeShortId = shorts[activeIndexRef.current]?.id
+    if (target === activeShortId) return
     const scroller = scrollerRef.current
-    if (lastNavigatedIdRef.current === target) {
-      lastNavigatedIdRef.current = null
-      prevShortIdRef.current = target
-      return
-    }
-    if (prevShortIdRef.current === target) return
-    prevShortIdRef.current = target
     const index = shorts.findIndex((v) => v.id === target)
-    if (index < 0 || index === activeIndexRef.current) return
+    if (index < 0) return
     activeIndexRef.current = index
     setActiveIndex(index)
     if (scroller) scroller.scrollTop = index * scroller.clientHeight
@@ -426,7 +431,6 @@ export function ShortsPage() {
     setActiveIndex(index)
     const active = shorts[index]
     if (active && shortIdRef.current !== active.id) {
-      lastNavigatedIdRef.current = active.id
       navigate(`/shorts/${encodeURIComponent(active.id)}`, { replace: true })
     }
   }, [navigate, shorts])
