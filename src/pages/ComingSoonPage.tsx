@@ -24,47 +24,47 @@ interface Preset {
 const PRESETS: Record<string, Preset> = {
   shorts: {
     title: 'Shorts',
-    description: 'Short vertical videos are planned for a later piece of the build. For now, enjoy the full videos on Home.',
+    description: 'Short vertical videos are planned for a later update. For now, enjoy the full videos on Home.',
     icon: Clapperboard,
   },
   subscriptions: {
     title: 'Subscriptions',
-    description: 'The subscriptions feed arrives in piece 4. You can already subscribe on any watch page.',
+    description: 'The subscriptions feed is coming soon. You can already subscribe on any watch page.',
     icon: PlaySquare,
   },
   you: {
     title: 'You',
-    description: 'Your channel, playlists and settings arrive in piece 4 of the build.',
+    description: 'Your channel, playlists and settings are coming soon.',
     icon: UserRound,
   },
   history: {
     title: 'History',
-    description: 'Videos you watch will show up here once the library lands in piece 4.',
+    description: 'Videos you watch will show up here soon.',
     icon: History,
   },
   playlists: {
     title: 'Playlists',
-    description: 'Create and manage your own playlists in piece 4 of the build.',
+    description: 'Create and manage your own playlists soon.',
     icon: ListVideo,
   },
   upload: {
     title: 'Create',
-    description: 'Uploading your own videos arrives in piece 3. The data layer is already ready for it.',
+    description: 'Uploading your own videos is coming soon.',
     icon: Upload,
   },
   notifications: {
     title: 'Notifications',
-    description: 'Notifications arrive together with subscriptions in piece 4.',
+    description: 'Notifications are coming soon.',
     icon: Bell,
   },
   channel: {
     title: 'Channel',
-    description: 'Full channel pages with banners and video tabs arrive in piece 4.',
+    description: 'Full channel pages are coming soon.',
     icon: UserRound,
   },
   playlist: {
     title: 'Playlist',
-    description: 'Playlist pages arrive in piece 4 of the build.',
+    description: 'Playlist pages are coming soon.',
     icon: ListVideo,
   },
   reports: {
@@ -109,7 +109,7 @@ export function ComingSoonPage({ preset }: ComingSoonPageProps) {
     title: featureTitle ?? 'Coming soon',
     description: featureTitle
       ? 'This page is not built yet. The link stays here so navigation never dead-ends.'
-      : 'This page is part of a later piece of the Mewtube build.',
+      : 'This page is part of a later update to Mewtube.',
     icon: featureTitle ? Info : Clapperboard,
   }
 
@@ -117,10 +117,10 @@ export function ComingSoonPage({ preset }: ComingSoonPageProps) {
   const listId = searchParams.get('list')
   if (key === 'playlist' && listId === 'WL') {
     title = 'Watch later'
-    description = 'Videos you save with the clock button land here. The full Watch later page arrives in piece 4.'
+    description = 'Videos you save with the clock button land here. The full Watch later page is coming soon.'
   } else if (key === 'playlist' && listId === 'LL') {
     title = 'Liked videos'
-    description = 'Videos you like land here. The full Liked videos page arrives in piece 4.'
+    description = 'Videos you like land here. The full Liked videos page is coming soon.'
   }
 
   const Icon = config.icon

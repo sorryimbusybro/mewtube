@@ -6,7 +6,7 @@
 -- Tables: profiles, categories, channels, videos, comments, likes,
 --         comment_likes, subscriptions, playlists, playlist_items, watch_history,
 --         notifications
--- Piece 3 additions are additive: running this file on an older project adds the
+-- Later additions are additive: running this file on an older project adds the
 -- new columns, tables, triggers and policies without losing data.
 -- =============================================================================
 
@@ -134,7 +134,7 @@ create table if not exists public.videos (
   is_short boolean not null default false
 );
 
--- Piece 3 migrations for projects created before these columns existed.
+-- Migrations for projects created before these columns existed.
 alter table public.videos add column if not exists visibility text not null default 'public';
 alter table public.videos add column if not exists is_short boolean not null default false;
 

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Mewtube - a polished YouTube-style video app built with React, Vite, TypeScript, Tailwind CSS and Supabase.",
+  "description": "Mewtube - a YouTube-style video app built with React, Vite, TypeScript, Tailwind CSS and Supabase.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
